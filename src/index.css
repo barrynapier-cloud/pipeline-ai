@@ -1,0 +1,123 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a0a0f;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #00f5ff 0%, #0080ff 100%);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #00f5ff 0%, #ff00ff 100%);
+}
+
+/* Glassmorphism base */
+.glass {
+  background: rgba(18, 18, 26, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-card {
+  background: rgba(26, 26, 37, 0.6);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* Neon glow effects */
+.neon-glow-cyan {
+  box-shadow: 0 0 20px rgba(0, 245, 255, 0.3),
+              0 0 40px rgba(0, 245, 255, 0.15),
+              inset 0 0 20px rgba(0, 245, 255, 0.05);
+}
+
+.neon-glow-magenta {
+  box-shadow: 0 0 20px rgba(255, 0, 255, 0.3),
+              0 0 40px rgba(255, 0, 255, 0.15),
+              inset 0 0 20px rgba(255, 0, 255, 0.05);
+}
+
+.neon-glow-blue {
+  box-shadow: 0 0 20px rgba(0, 128, 255, 0.3),
+              0 0 40px rgba(0, 128, 255, 0.15),
+              inset 0 0 20px rgba(0, 128, 255, 0.05);
+}
+
+/* Text glow */
+.text-glow-cyan {
+  text-shadow: 0 0 10px rgba(0, 245, 255, 0.8),
+               0 0 20px rgba(0, 245, 255, 0.5),
+               0 0 30px rgba(0, 245, 255, 0.3);
+}
+
+.text-glow-magenta {
+  text-shadow: 0 0 10px rgba(255, 0, 255, 0.8),
+               0 0 20px rgba(255, 0, 255, 0.5),
+               0 0 30px rgba(255, 0, 255, 0.3);
+}
+
+/* Grid lines effect */
+.grid-pattern {
+  background-image: 
+    linear-gradient(rgba(0, 245, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 245, 255, 0.03) 1px, transparent 1px);
+  background-size: 50px 50px;
+}
+
+/* Gradient borders */
+.gradient-border {
+  position: relative;
+}
+
+.gradient-border::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  background: linear-gradient(135deg, #00f5ff, #ff00ff, #0080ff);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Kanban drag states */
+.dragging {
+  opacity: 0.8;
+  transform: rotate(3deg);
+}
+
+.drop-target {
+  background: rgba(0, 245, 255, 0.1);
+  border: 2px dashed rgba(0, 245, 255, 0.5);
+}
+
+/* Smooth transitions */
+* {
+  transition-property: background-color, border-color, color, fill, stroke, opacity, box-shadow, transform;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+/* Score badge animations */
+@keyframes hotPulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 0, 100, 0.5); }
+  50% { box-shadow: 0 0 20px rgba(255, 0, 100, 0.8), 0 0 30px rgba(255, 0, 100, 0.4); }
+}
+
+.score-hot {
+  animation: hotPulse 2s ease-in-out infinite;
+}
