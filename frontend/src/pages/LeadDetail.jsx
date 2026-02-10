@@ -31,6 +31,12 @@ export default function LeadDetail() {
   const [enrichLoading, setEnrichLoading] = useState(false);
   const [enrichData, setEnrichData] = useState(null);
   const [aiTab, setAiTab] = useState('draft');
+  const [smsText, setSmsText] = useState('');
+  const [smsLoading, setSmsLoading] = useState(false);
+  const [emailTo, setEmailTo] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
 
   const fetchLead = useCallback(async () => {
     try {
