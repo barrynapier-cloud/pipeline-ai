@@ -895,28 +895,423 @@ async def delete_api_key(key_id: str):
 
 @app.get('/api/settings/integrations')
 async def get_integration_settings():
-    settings = await app.db.integration_settings.find_one({'_id': 'global'})
-    if not settings:
-        settings = {
-            '_id': 'global',
-            'gmail': {'connected': False, 'client_id': '', 'scopes': ['gmail.readonly', 'gmail.send', 'gmail.labels']},
-            'twilio': {'connected': False, 'account_sid': '', 'from_number': ''},
-            'apollo': {'connected': False, 'api_key_set': False},
-            'clearbit': {'connected': False, 'api_key_set': False}
-        }
-        await app.db.integration_settings.insert_one(settings)
-    return {'settings': serialize_doc(settings)}
+    settings = await oauth_service.get_settings()
+    # Don't expose secrets to frontend
+    safe_settings = serialize_doc(settings)
+    if safe_settings.get('google', {}).get('client_secret'):
+        safe_settings['google']['client_secret'] = '***configured***'
+    if safe_settings.get('microsoft', {}).get('client_secret'):
+        safe_settings['microsoft']['client_secret'] = '***configured***'
+    if safe_settings.get('twilio', {}).get('auth_token'):
+        safe_settings['twilio']['auth_token'] = '***configured***'
+    if safe_settings.get('apollo', {}).get('api_key'):
+        safe_settings['apollo']['api_key'] = '***configured***'
+        safe_settings['apollo']['connected'] = True
+    if safe_settings.get('clearbit', {}).get('api_key'):
+        safe_settings['clearbit']['api_key'] = '***configured***'
+        safe_settings['clearbit']['connected'] = True
+    
+    # Get OAuth connection status
+    oauth_status = await oauth_service.get_connection_status()
+    safe_settings['oauth_status'] = oauth_status
+    
+    return {'settings': safe_settings}
 
 
 @app.put('/api/settings/integrations')
 async def update_integration_settings(data: dict = Body(...)):
-    await app.db.integration_settings.update_one(
-        {'_id': 'global'},
-        {'$set': data},
-        upsert=True
+    # Build update carefully to not wipe existing secrets
+    update = {}
+    
+    # OAuth redirect base URL
+    if 'oauth_redirect_base_url' in data:
+        update['oauth_redirect_base_url'] = data['oauth_redirect_base_url']
+    
+    # Google OAuth settings
+    if 'google' in data:
+        g = data['google']
+        if g.get('client_id') is not None:
+            update['google.client_id'] = g['client_id']
+        if g.get('client_secret') and g['client_secret'] != '***configured***':
+            update['google.client_secret'] = g['client_secret']
+        if g.get('redirect_uri') is not None:
+            update['google.redirect_uri'] = g['redirect_uri']
+    
+    # Microsoft OAuth settings
+    if 'microsoft' in data:
+        m = data['microsoft']
+        if m.get('client_id') is not None:
+            update['microsoft.client_id'] = m['client_id']
+        if m.get('client_secret') and m['client_secret'] != '***configured***':
+            update['microsoft.client_secret'] = m['client_secret']
+        if m.get('tenant_id') is not None:
+            update['microsoft.tenant_id'] = m['tenant_id']
+        if m.get('redirect_uri') is not None:
+            update['microsoft.redirect_uri'] = m['redirect_uri']
+    
+    # Twilio settings
+    if 'twilio' in data:
+        t = data['twilio']
+        if t.get('account_sid') is not None:
+            update['twilio.account_sid'] = t['account_sid']
+        if t.get('auth_token') and t['auth_token'] != '***configured***':
+            update['twilio.auth_token'] = t['auth_token']
+        if t.get('from_number') is not None:
+            update['twilio.from_number'] = t['from_number']
+    
+    # Apollo settings
+    if 'apollo' in data:
+        a = data['apollo']
+        if a.get('api_key') and a['api_key'] != '***configured***':
+            update['apollo.api_key'] = a['api_key']
+            update['apollo.connected'] = True
+    
+    # Clearbit settings
+    if 'clearbit' in data:
+        c = data['clearbit']
+        if c.get('api_key') and c['api_key'] != '***configured***':
+            update['clearbit.api_key'] = c['api_key']
+            update['clearbit.connected'] = True
+    
+    if update:
+        await app.db.integration_settings.update_one(
+            {'_id': 'global'},
+            {'$set': update},
+            upsert=True
+        )
+    
+    # Return updated settings (safe)
+    return await get_integration_settings()
+
+
+# ==================== OAUTH ENDPOINTS ====================
+
+@app.get('/api/oauth/google/start')
+async def oauth_google_start():
+    """Initiate Google OAuth flow"""
+    auth_url, redirect_uri = await oauth_service.google_get_auth_url()
+    if not auth_url:
+        raise HTTPException(400, redirect_uri)  # redirect_uri contains error msg
+    return {
+        'auth_url': auth_url,
+        'redirect_uri': redirect_uri,
+        'instructions': f"IMPORTANT: Make sure '{redirect_uri}' is registered as an authorized redirect URI in your Google Cloud Console (APIs & Services > Credentials > OAuth 2.0 Client IDs)."
+    }
+
+
+@app.get('/api/oauth/google/callback')
+async def oauth_google_callback(code: str = Query(None), state: str = Query(None), error: str = Query(None)):
+    """Handle Google OAuth callback"""
+    if error:
+        # Redirect to frontend with error
+        frontend_url = os.environ.get('FRONTEND_URL', '')
+        if frontend_url:
+            from fastapi.responses import RedirectResponse
+            return RedirectResponse(f"{frontend_url}/settings?oauth_error={error}")
+        return {'error': error}
+    
+    if not code or not state:
+        raise HTTPException(400, 'Missing code or state parameter')
+    
+    token_doc, err = await oauth_service.google_handle_callback(code, state)
+    if err:
+        # Try to redirect to frontend with error
+        frontend_url = os.environ.get('FRONTEND_URL', '')
+        if frontend_url:
+            from fastapi.responses import RedirectResponse
+            import urllib.parse
+            return RedirectResponse(f"{frontend_url}/settings?oauth_error={urllib.parse.quote(err)}")
+        raise HTTPException(400, err)
+    
+    # Redirect to frontend settings with success
+    frontend_url = os.environ.get('FRONTEND_URL', '')
+    if frontend_url:
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(f"{frontend_url}/settings?oauth_success=google")
+    
+    return {
+        'success': True,
+        'provider': 'google',
+        'email': token_doc.get('email', ''),
+        'message': 'Google account connected successfully!'
+    }
+
+
+@app.post('/api/oauth/google/disconnect')
+async def oauth_google_disconnect():
+    """Disconnect Google OAuth"""
+    await oauth_service.google_disconnect()
+    return {'success': True, 'message': 'Google account disconnected'}
+
+
+@app.get('/api/oauth/microsoft/start')
+async def oauth_microsoft_start():
+    """Initiate Microsoft OAuth flow"""
+    auth_url, redirect_uri = await oauth_service.microsoft_get_auth_url()
+    if not auth_url:
+        raise HTTPException(400, redirect_uri)
+    return {
+        'auth_url': auth_url,
+        'redirect_uri': redirect_uri,
+        'instructions': f"IMPORTANT: Make sure '{redirect_uri}' is registered as a redirect URI in Azure Portal (App Registrations > Authentication > Redirect URIs)."
+    }
+
+
+@app.get('/api/oauth/microsoft/callback')
+async def oauth_microsoft_callback(code: str = Query(None), state: str = Query(None), error: str = Query(None)):
+    """Handle Microsoft OAuth callback"""
+    if error:
+        frontend_url = os.environ.get('FRONTEND_URL', '')
+        if frontend_url:
+            from fastapi.responses import RedirectResponse
+            return RedirectResponse(f"{frontend_url}/settings?oauth_error={error}")
+        return {'error': error}
+    
+    if not code or not state:
+        raise HTTPException(400, 'Missing code or state parameter')
+    
+    token_doc, err = await oauth_service.microsoft_handle_callback(code, state)
+    if err:
+        frontend_url = os.environ.get('FRONTEND_URL', '')
+        if frontend_url:
+            from fastapi.responses import RedirectResponse
+            import urllib.parse
+            return RedirectResponse(f"{frontend_url}/settings?oauth_error={urllib.parse.quote(err)}")
+        raise HTTPException(400, err)
+    
+    frontend_url = os.environ.get('FRONTEND_URL', '')
+    if frontend_url:
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(f"{frontend_url}/settings?oauth_success=microsoft")
+    
+    return {
+        'success': True,
+        'provider': 'microsoft',
+        'email': token_doc.get('email', ''),
+        'message': 'Microsoft account connected successfully!'
+    }
+
+
+@app.post('/api/oauth/microsoft/disconnect')
+async def oauth_microsoft_disconnect():
+    """Disconnect Microsoft OAuth"""
+    await oauth_service.microsoft_disconnect()
+    return {'success': True, 'message': 'Microsoft account disconnected'}
+
+
+@app.get('/api/oauth/status')
+async def oauth_status():
+    """Get OAuth connection status for all providers"""
+    status = await oauth_service.get_connection_status()
+    return {'status': status}
+
+
+# ==================== EMAIL ENDPOINTS ====================
+
+@app.get('/api/email/fetch')
+async def fetch_emails(provider: str = Query('google'), query: str = Query('is:unread'), max_results: int = Query(20)):
+    """Fetch emails from connected provider"""
+    if provider == 'google':
+        messages, error = await email_service.gmail_fetch_messages(query=query, max_results=max_results)
+    elif provider == 'microsoft':
+        messages, error = await email_service.outlook_fetch_messages(max_results=max_results)
+    else:
+        raise HTTPException(400, f'Unknown provider: {provider}')
+    
+    if error:
+        raise HTTPException(400, error)
+    return {'messages': messages, 'count': len(messages)}
+
+
+@app.post('/api/email/send')
+async def send_email(data: dict = Body(...)):
+    """Send an email via connected provider"""
+    provider = data.get('provider', 'google')
+    to = data.get('to', '')
+    subject = data.get('subject', '')
+    body = data.get('body', '')
+    lead_id = data.get('lead_id')
+    
+    if not to or not body:
+        raise HTTPException(400, 'Missing to or body')
+    
+    if provider == 'google':
+        result, error = await email_service.gmail_send_message(to, subject, body)
+    elif provider == 'microsoft':
+        result, error = await email_service.outlook_send_message(to, subject, body)
+    else:
+        raise HTTPException(400, f'Unknown provider: {provider}')
+    
+    if error:
+        raise HTTPException(400, error)
+    
+    # Log as touchpoint if lead_id
+    if lead_id:
+        await app.db.touchpoints.insert_one({
+            'lead_id': lead_id,
+            'type': 'email',
+            'content': f"Subject: {subject}\n\n{body}",
+            'direction': 'outbound',
+            'metadata': {'to': to, 'provider': provider},
+            'created_at': datetime.utcnow()
+        })
+        await app.db.leads.update_one(
+            {'_id': ObjectId(lead_id)},
+            {'$set': {'last_touchpoint': datetime.utcnow(), 'updated_at': datetime.utcnow()}}
+        )
+    
+    return {'result': result, 'message': 'Email sent successfully'}
+
+
+@app.get('/api/email/labels')
+async def get_email_labels():
+    """Get Gmail labels"""
+    labels, error = await email_service.gmail_get_labels()
+    if error:
+        raise HTTPException(400, error)
+    return {'labels': labels}
+
+
+@app.post('/api/email/process-inbox')
+async def process_inbox(data: dict = Body(...)):
+    """Fetch and AI-analyze unread emails to create/update leads"""
+    provider = data.get('provider', 'google')
+    brand_id = data.get('brand_id', '')
+    
+    # Fetch unread messages
+    if provider == 'google':
+        messages, error = await email_service.gmail_fetch_messages(query='is:unread', max_results=10)
+    elif provider == 'microsoft':
+        messages, error = await email_service.outlook_fetch_messages(filter_str="isRead eq false", max_results=10)
+    else:
+        raise HTTPException(400, 'Unknown provider')
+    
+    if error:
+        raise HTTPException(400, error)
+    
+    processed = []
+    for msg in (messages or []):
+        # Analyze with AI
+        analysis = await ai_service.analyze_inbound_email(
+            from_email=msg.get('from', ''),
+            subject=msg.get('subject', ''),
+            body=msg.get('body', msg.get('snippet', '')),
+            brand_name=''
+        )
+        
+        if analysis and 'lead_fields' in analysis:
+            lf = analysis['lead_fields']
+            # Check if lead exists
+            existing = await app.db.leads.find_one({
+                'email': lf.get('email', ''),
+                'brand_id': brand_id
+            }) if lf.get('email') else None
+            
+            if existing:
+                # Update existing lead
+                await app.db.touchpoints.insert_one({
+                    'lead_id': str(existing['_id']),
+                    'type': 'email',
+                    'content': f"From: {msg.get('from')}\nSubject: {msg.get('subject')}\n\n{msg.get('snippet', '')}",
+                    'direction': 'inbound',
+                    'metadata': {'message_id': msg.get('id', '')},
+                    'created_at': datetime.utcnow()
+                })
+                processed.append({'action': 'updated', 'lead_id': str(existing['_id']), 'name': f"{lf.get('first_name', '')} {lf.get('last_name', '')}"})\n            else:\n                # Create new lead
+                lead = {
+                    'brand_id': brand_id,
+                    'first_name': lf.get('first_name', ''),
+                    'last_name': lf.get('last_name', ''),
+                    'email': lf.get('email', ''),
+                    'phone': lf.get('phone', ''),
+                    'company': lf.get('company', ''),
+                    'location': lf.get('location', ''),
+                    'linkedin': lf.get('linkedin', ''),
+                    'industry_experience': lf.get('industry_experience', ''),
+                    'investment_capacity': lf.get('investment_capacity', ''),
+                    'source': 'email_auto',
+                    'stage': analysis.get('stage', 'new_inquiry'),
+                    'score': analysis.get('lead_score', 50),
+                    'tags': analysis.get('tags', []),
+                    'enrichment_data': {},
+                    'custom_fields': {},
+                    'assigned_to': '',
+                    'notes': '',
+                    'last_touchpoint': datetime.utcnow(),
+                    'next_followup': None,
+                    'created_at': datetime.utcnow(),
+                    'updated_at': datetime.utcnow()
+                }
+                result = await app.db.leads.insert_one(lead)
+                
+                # Add inbound email touchpoint
+                await app.db.touchpoints.insert_one({
+                    'lead_id': str(result.inserted_id),
+                    'type': 'email',
+                    'content': f"From: {msg.get('from')}\nSubject: {msg.get('subject')}\n\n{msg.get('snippet', '')}",
+                    'direction': 'inbound',
+                    'metadata': {'message_id': msg.get('id', ''), 'ai_analysis': analysis},
+                    'created_at': datetime.utcnow()
+                })
+                
+                await create_notification(
+                    'new_lead',
+                    f"Auto-created lead: {lf.get('first_name', '')} {lf.get('last_name', '')} (Score: {analysis.get('lead_score', '?')})",
+                    {'lead_id': str(result.inserted_id), 'brand_id': brand_id, 'source': 'email_auto'}
+                )
+                
+                processed.append({'action': 'created', 'lead_id': str(result.inserted_id), 'name': f"{lf.get('first_name', '')} {lf.get('last_name', '')}"})
+    
+    return {'processed': processed, 'total': len(processed)}
+
+
+# ==================== SMS ENDPOINTS ====================
+
+@app.post('/api/sms/send')
+async def send_sms(data: dict = Body(...)):
+    """Send an SMS via Twilio"""
+    to = data.get('to', '')
+    body = data.get('body', '')
+    lead_id = data.get('lead_id')
+    
+    if not to or not body:
+        raise HTTPException(400, 'Missing to or body')
+    
+    result, error = await sms_service.send_sms(to=to, body=body, lead_id=lead_id)
+    if error:
+        raise HTTPException(400, error)
+    
+    return {'result': result, 'message': 'SMS sent successfully'}
+
+
+@app.post('/api/sms/test-connection')
+async def test_sms_connection():
+    """Test Twilio connection"""
+    connected, message = await sms_service.check_connection()
+    return {'connected': connected, 'message': message}
+
+
+@app.get('/api/sms/log')
+async def get_sms_log(lead_id: str = Query(None), limit: int = Query(50)):
+    """Get SMS log"""
+    logs = await sms_service.get_sms_log(lead_id=lead_id, limit=limit)
+    return {'logs': serialize_doc(logs)}
+
+
+# ==================== ENRICHMENT ENDPOINTS (UPDATED) ====================
+
+@app.post('/api/enrich/lead')
+async def enrich_lead_full(data: dict = Body(...)):
+    """Enrich lead using all available providers (Apollo -> Clearbit -> AI fallback)"""
+    result = await enrichment_service.enrich_lead(
+        name=data.get('name', ''),
+        email=data.get('email', ''),
+        phone=data.get('phone', ''),
+        linkedin=data.get('linkedin', ''),
+        location=data.get('location', ''),
+        lead_id=data.get('lead_id')
     )
-    settings = await app.db.integration_settings.find_one({'_id': 'global'})
-    return {'settings': serialize_doc(settings)}
+    return {'enrichment': result}
 
 
 # ==================== DASHBOARD STATS ====================
