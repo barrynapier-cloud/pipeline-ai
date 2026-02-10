@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Textarea } from '../components/ui/textarea';
 import { toast } from 'sonner';
-import { Plus, Search, User, Mail, Phone, MapPin, Star, GripVertical, MoreHorizontal, Sparkles, ArrowRight } from 'lucide-react';
+import { Plus, Search, User, Mail, Phone, MapPin, Star, GripVertical, MoreHorizontal, Sparkles, ArrowRight, Building2 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragOverlay } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
