@@ -1,15 +1,15 @@
 [
   {
     "content": "Phase 1: Get Claude integration playbook + Emergent LLM key",
-    "status": "in_progress"
+    "status": "completed"
   },
   {
     "content": "Phase 1: Build POC test script (email analysis + voice matching + action execution)",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Phase 1: Run POC and fix until working",
-    "status": "pending"
+    "status": "in_progress"
   },
   {
     "content": "Phase 2: Design agent for glassmorphism/cybertech UI",
