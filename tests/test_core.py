@@ -312,10 +312,14 @@ Determine the next actions. Return ONLY this JSON:
         
         # Test idempotency - run same input again, keys should match
         print("\n  Testing idempotency (same input, new session)...")
+        system_msg = """You are a CRM action planner. Given a lead context and current state, you determine what actions to take next.
+Each action must have an idempotency_key to prevent duplicate execution.
+
+You MUST respond with ONLY valid JSON, no markdown, no code blocks."""
         chat2 = LlmChat(
             api_key=API_KEY,
             session_id="test-action-exec-2",
-            system_message=chat._system_message
+            system_message=system_msg
         ).with_model("anthropic", "claude-4-sonnet-20250514")
         
         response2 = await chat2.send_message(UserMessage(text=prompt))
