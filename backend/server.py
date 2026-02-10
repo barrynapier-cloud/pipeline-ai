@@ -150,7 +150,10 @@ async def get_current_user(token: str = None):
         if email is None:
             return None
         user = await app.db.users.find_one({'email': email})
-        return serialize_doc(user)
+        result = serialize_doc(user)
+        if result:
+            result.pop('password_hash', None)
+        return result
     except JWTError:
         return None
 
