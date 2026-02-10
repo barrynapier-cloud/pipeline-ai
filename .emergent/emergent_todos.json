@@ -1,0 +1,38 @@
+[
+  {
+    "content": "Phase 1: Get Claude integration playbook + Emergent LLM key",
+    "status": "in_progress"
+  },
+  {
+    "content": "Phase 1: Build POC test script (email analysis + voice matching + action execution)",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 1: Run POC and fix until working",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 2: Design agent for glassmorphism/cybertech UI",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 2: Backend - Models + Core endpoints",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 2: Frontend - Kanban dashboard + Lead detail + Admin",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 2: Real-time notifications + AI features",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 2: All user stories covered in Development",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 2: End to End Testing using Testing Agent",
+    "status": "pending"
+  }
+]
