@@ -1,38 +1,38 @@
 [
   {
     "content": "Phase 3: Install dependencies (google-auth, msal, twilio, httpx)",
-    "status": "in_progress"
+    "status": "completed"
   },
   {
     "content": "Phase 3: Build OAuth service (Google + Microsoft) with configurable redirect URI",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Phase 3: Build Email service (Gmail + Outlook fetch/send)",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Phase 3: Build Twilio SMS service",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Phase 3: Build Apollo/Clearbit enrichment adapters",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Phase 3: Add all new endpoints to server.py",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Phase 3: Update Settings/Admin frontend with integration config UI",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Phase 3: Inbound email processing pipeline",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Phase 3: End to End Testing",
-    "status": "pending"
+    "status": "in_progress"
   }
 ]
