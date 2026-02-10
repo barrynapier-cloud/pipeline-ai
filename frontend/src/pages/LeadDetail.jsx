@@ -445,6 +445,87 @@ export default function LeadDetail() {
                 )}
               </TabsContent>
 
+              {/* Send Tab - Email & SMS */}
+              <TabsContent value="send" className="mt-4 space-y-4">
+                {/* Email Section */}
+                <div className="space-y-2">
+                  <h4 className="text-xs text-white/50 uppercase tracking-wider flex items-center gap-1.5">
+                    <Mail className="w-3 h-3" /> Send Email
+                  </h4>
+                  <Input
+                    value={emailTo || lead.email}
+                    onChange={(e) => setEmailTo(e.target.value)}
+                    placeholder="To email"
+                    className="bg-black/20 border-white/10 text-white text-xs h-8"
+                  />
+                  <Input
+                    value={emailSubject}
+                    onChange={(e) => setEmailSubject(e.target.value)}
+                    placeholder="Subject"
+                    className="bg-black/20 border-white/10 text-white text-xs h-8"
+                  />
+                  <Textarea
+                    value={emailBody}
+                    onChange={(e) => setEmailBody(e.target.value)}
+                    placeholder="Email body... (Use Draft tab to AI-generate)"
+                    rows={4}
+                    className="bg-black/20 border-white/10 text-white text-xs"
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => { setEmailBody(draftText); }}
+                      disabled={!draftText}
+                      variant="outline"
+                      className="flex-1 border-white/10 text-white/50 text-xs h-8"
+                    >
+                      Insert AI Draft
+                    </Button>
+                    <Button
+                      data-testid="lead-send-email-button"
+                      onClick={handleSendEmail}
+                      disabled={emailSending || !emailBody.trim()}
+                      className="flex-1 bg-blue-400/90 text-white hover:bg-blue-300 text-xs h-8"
+                    >
+                      {emailSending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <><Send className="w-3.5 h-3.5 mr-1" /> Send Email</>}
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-white/25">Requires Gmail or Outlook connected in Settings</p>
+                </div>
+
+                <Separator className="bg-white/8" />
+
+                {/* SMS Section */}
+                <div className="space-y-2">
+                  <h4 className="text-xs text-white/50 uppercase tracking-wider flex items-center gap-1.5">
+                    <MessageSquare className="w-3 h-3" /> Send SMS
+                  </h4>
+                  <div className="flex items-center gap-2 mb-1">
+                    <Phone className="w-3.5 h-3.5 text-white/30" />
+                    <span className="text-xs text-white/50">{lead.phone || 'No phone number'}</span>
+                  </div>
+                  <Textarea
+                    data-testid="lead-sms-textarea"
+                    value={smsText}
+                    onChange={(e) => setSmsText(e.target.value)}
+                    placeholder="Type your SMS message..."
+                    rows={3}
+                    className="bg-black/20 border-white/10 text-white text-xs"
+                  />
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-white/25">{smsText.length}/160 chars</span>
+                    <Button
+                      data-testid="lead-send-sms-button"
+                      onClick={handleSendSms}
+                      disabled={smsLoading || !smsText.trim() || !lead.phone}
+                      className="bg-green-400/90 text-slate-950 hover:bg-green-300 text-xs h-8"
+                    >
+                      {smsLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <><Send className="w-3.5 h-3.5 mr-1" /> Send SMS</>}
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-white/25">Requires Twilio configured in Settings</p>
+                </div>
+              </TabsContent>
+
               <TabsContent value="actions" className="mt-4 space-y-3">
                 <Button
                   onClick={handleSuggestActions}
