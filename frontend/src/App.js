@@ -1,53 +1,197 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import React, { useState, useEffect, createContext, useContext, useCallback } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import './App.css';
+import Sidebar from './components/layout/Sidebar';
+import Topbar from './components/layout/Topbar';
+import Dashboard from './pages/Dashboard';
+import LeadDetail from './pages/LeadDetail';
+import Brands from './pages/Brands';
+import Templates from './pages/Templates';
+import Sequences from './pages/Sequences';
+import Reports from './pages/Reports';
+import Admin from './pages/Admin';
+import Settings from './pages/Settings';
+import LoginPage from './pages/LoginPage';
+import { Toaster } from './components/ui/sonner';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const API = process.env.REACT_APP_BACKEND_URL;
 
-const Home = () => {
-  const helloWorldApi = async () => {
+export const AppContext = createContext();
+
+export function useApp() {
+  return useContext(AppContext);
+}
+
+function AppLayout() {
+  const { user, brands, activeBrand, setActiveBrand, notifications, sidebarCollapsed, setSidebarCollapsed } = useApp();
+  const location = useLocation();
+
+  return (
+    <div className="app-bg bg-noise flex min-h-screen" data-testid="app-layout">
+      <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} />
+      <div className={`flex-1 flex flex-col transition-[margin] duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-[260px]'}`}>
+        <Topbar />
+        <main className="flex-1 p-6 relative z-10 overflow-auto">
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/leads/:leadId" element={<LeadDetail />} />
+            <Route path="/brands" element={<Brands />} />
+            <Route path="/templates" element={<Templates />} />
+            <Route path="/sequences" element={<Sequences />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/admin" element={<Admin />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/" />} />
+          </Routes>
+        </main>
+      </div>
+      <Toaster position="bottom-right" theme="dark" richColors />
+    </div>
+  );
+}
+
+function App() {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(localStorage.getItem('crm_token'));
+  const [brands, setBrands] = useState([]);
+  const [activeBrand, setActiveBrand] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState(null);
+
+  const fetchBrands = useCallback(async () => {
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
+      const res = await fetch(`${API}/api/brands`);
+      const data = await res.json();
+      setBrands(data.brands || []);
+      if (data.brands?.length > 0 && !activeBrand) {
+        setActiveBrand(data.brands[0]);
+      }
+    } catch (e) { console.error('Failed to fetch brands:', e); }
+  }, [activeBrand]);
+
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/api/notifications?limit=20`);
+      const data = await res.json();
+      setNotifications(data.notifications || []);
+      setUnreadCount(data.unread_count || 0);
+    } catch (e) { console.error('Failed to fetch notifications:', e); }
+  }, []);
+
+  const fetchStats = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/api/dashboard/stats`);
+      const data = await res.json();
+      setStats(data.stats);
+    } catch (e) { console.error('Failed to fetch stats:', e); }
+  }, []);
+
+  const login = async (email, password) => {
+    const res = await fetch(`${API}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    if (!res.ok) throw new Error('Login failed');
+    const data = await res.json();
+    setToken(data.token);
+    setUser(data.user);
+    localStorage.setItem('crm_token', data.token);
+    return data;
+  };
+
+  const register = async (email, password, name) => {
+    const res = await fetch(`${API}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, name })
+    });
+    if (!res.ok) throw new Error('Registration failed');
+    const data = await res.json();
+    setToken(data.token);
+    setUser(data.user);
+    localStorage.setItem('crm_token', data.token);
+    return data;
+  };
+
+  const logout = () => {
+    setToken(null);
+    setUser(null);
+    localStorage.removeItem('crm_token');
   };
 
   useEffect(() => {
-    helloWorldApi();
-  }, []);
+    const init = async () => {
+      if (token) {
+        try {
+          const res = await fetch(`${API}/api/auth/me?token=${token}`);
+          if (res.ok) {
+            const data = await res.json();
+            setUser(data.user);
+          } else {
+            localStorage.removeItem('crm_token');
+            setToken(null);
+          }
+        } catch (e) {
+          console.error('Auth check failed:', e);
+        }
+      }
+      setLoading(false);
+    };
+    init();
+  }, [token]);
+
+  useEffect(() => {
+    if (user) {
+      fetchBrands();
+      fetchNotifications();
+      fetchStats();
+      const interval = setInterval(() => {
+        fetchNotifications();
+        fetchStats();
+      }, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [user, fetchBrands, fetchNotifications, fetchStats]);
+
+  if (loading) {
+    return (
+      <div className="app-bg bg-noise flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="text-4xl font-bold text-cyan-400 glow-text-cyan mb-4 font-heading" style={{ fontFamily: 'Space Grotesk' }}>Franchise Flow</div>
+          <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto"></div>
+        </div>
+      </div>
+    );
+  }
+
+  const contextValue = {
+    API,
+    user, setUser,
+    token, setToken,
+    brands, setBrands, fetchBrands,
+    activeBrand, setActiveBrand,
+    notifications, setNotifications, fetchNotifications, unreadCount,
+    sidebarCollapsed, setSidebarCollapsed,
+    stats, fetchStats,
+    login, register, logout
+  };
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
-
-function App() {
-  return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <AppContext.Provider value={contextValue}>
+      <Router>
+        {!user ? (
+          <Routes>
+            <Route path="*" element={<LoginPage />} />
+          </Routes>
+        ) : (
+          <AppLayout />
+        )}
+      </Router>
+    </AppContext.Provider>
   );
 }
 
