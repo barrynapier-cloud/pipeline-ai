@@ -1207,7 +1207,9 @@ async def process_inbox(data: dict = Body(...)):
                     'metadata': {'message_id': msg.get('id', '')},
                     'created_at': datetime.utcnow()
                 })
-                processed.append({'action': 'updated', 'lead_id': str(existing['_id']), 'name': f"{lf.get('first_name', '')} {lf.get('last_name', '')}"})\n            else:\n                # Create new lead
+                processed.append({'action': 'updated', 'lead_id': str(existing['_id']), 'name': f"{lf.get('first_name', '')} {lf.get('last_name', '')}"})
+            else:
+                # Create new lead
                 lead = {
                     'brand_id': brand_id,
                     'first_name': lf.get('first_name', ''),
