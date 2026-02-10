@@ -641,11 +641,34 @@ def main():
         tester.test_notifications,
         tester.test_integration_settings,
         
+        # Phase 3: OAuth Integration Tests
+        tester.test_oauth_status,
+        tester.test_oauth_google_start_unconfigured,
+        tester.test_oauth_microsoft_start_unconfigured,
+        tester.test_update_google_oauth_credentials,
+        tester.test_update_microsoft_oauth_credentials,
+        
+        # Phase 3: Twilio SMS Tests
+        tester.test_update_twilio_credentials,
+        tester.test_sms_send_unconfigured,
+        tester.test_sms_test_connection,
+        
+        # Phase 3: Data Enrichment Tests
+        tester.test_update_apollo_credentials,
+        tester.test_update_clearbit_credentials,
+        
+        # Phase 3: Email Integration Tests
+        tester.test_email_send_unconfigured,
+        tester.test_email_labels_unconfigured,
+        
         # AI tests (may take time)
         tester.test_ai_analyze_email,
         tester.test_ai_draft_reply,
         tester.test_ai_suggest_actions,
         tester.test_ai_enrich_lead,
+        
+        # Phase 3: Enrichment with AI Fallback
+        tester.test_enrich_lead_with_ai_fallback,
     ]
     
     # Run basic tests
