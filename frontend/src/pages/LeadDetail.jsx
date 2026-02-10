@@ -391,7 +391,8 @@ export default function LeadDetail() {
 
             <Tabs value={aiTab} onValueChange={setAiTab}>
               <TabsList className="bg-black/20 border border-white/10 w-full">
-                <TabsTrigger value="draft" className="flex-1 text-xs data-[state=active]:bg-cyan-400/10 data-[state=active]:text-cyan-400">Draft Reply</TabsTrigger>
+                <TabsTrigger value="draft" className="flex-1 text-xs data-[state=active]:bg-cyan-400/10 data-[state=active]:text-cyan-400">Draft</TabsTrigger>
+                <TabsTrigger value="send" className="flex-1 text-xs data-[state=active]:bg-cyan-400/10 data-[state=active]:text-cyan-400">Send</TabsTrigger>
                 <TabsTrigger value="actions" className="flex-1 text-xs data-[state=active]:bg-cyan-400/10 data-[state=active]:text-cyan-400">Actions</TabsTrigger>
                 <TabsTrigger value="enrich" className="flex-1 text-xs data-[state=active]:bg-cyan-400/10 data-[state=active]:text-cyan-400">Enrich</TabsTrigger>
               </TabsList>
