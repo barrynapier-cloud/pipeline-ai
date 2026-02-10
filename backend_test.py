@@ -425,6 +425,174 @@ class FranchiseCRMTester:
         self.run_test("Get Integration Settings", "GET", "settings/integrations", 200)
         return True
 
+    def test_oauth_status(self):
+        """Test OAuth connection status"""
+        return self.run_test("OAuth Status", "GET", "oauth/status", 200)
+
+    def test_oauth_google_start_unconfigured(self):
+        """Test Google OAuth start when not configured"""
+        success, response = self.run_test("Google OAuth Start (unconfigured)", "GET", "oauth/google/start", 400)
+        return success  # Should return 400 when no client ID configured
+
+    def test_oauth_microsoft_start_unconfigured(self):
+        """Test Microsoft OAuth start when not configured"""
+        success, response = self.run_test("Microsoft OAuth Start (unconfigured)", "GET", "oauth/microsoft/start", 400)
+        return success  # Should return 400 when no client ID configured
+
+    def test_update_google_oauth_credentials(self):
+        """Test updating Google OAuth credentials"""
+        return self.run_test(
+            "Update Google OAuth Settings",
+            "PUT",
+            "settings/integrations",
+            200,
+            data={
+                "google": {
+                    "client_id": "test_google_client_id",
+                    "client_secret": "test_google_client_secret",
+                    "redirect_uri": "http://localhost:49152/api/oauth/google/callback"
+                }
+            }
+        )
+
+    def test_update_microsoft_oauth_credentials(self):
+        """Test updating Microsoft OAuth credentials"""
+        return self.run_test(
+            "Update Microsoft OAuth Settings",
+            "PUT",
+            "settings/integrations",
+            200,
+            data={
+                "microsoft": {
+                    "client_id": "test_microsoft_client_id",
+                    "client_secret": "test_microsoft_client_secret",
+                    "tenant_id": "common",
+                    "redirect_uri": "http://localhost:49152/api/oauth/microsoft/callback"
+                }
+            }
+        )
+
+    def test_update_twilio_credentials(self):
+        """Test updating Twilio credentials"""
+        return self.run_test(
+            "Update Twilio Settings",
+            "PUT",
+            "settings/integrations",
+            200,
+            data={
+                "twilio": {
+                    "account_sid": "test_twilio_sid",
+                    "auth_token": "test_twilio_token", 
+                    "from_number": "+1234567890"
+                }
+            }
+        )
+
+    def test_update_apollo_credentials(self):
+        """Test updating Apollo.io credentials"""
+        return self.run_test(
+            "Update Apollo Settings",
+            "PUT",
+            "settings/integrations",
+            200,
+            data={
+                "apollo": {
+                    "api_key": "test_apollo_key"
+                }
+            }
+        )
+
+    def test_update_clearbit_credentials(self):
+        """Test updating Clearbit credentials"""
+        return self.run_test(
+            "Update Clearbit Settings",
+            "PUT",
+            "settings/integrations",
+            200,
+            data={
+                "clearbit": {
+                    "api_key": "test_clearbit_key"
+                }
+            }
+        )
+
+    def test_sms_send_unconfigured(self):
+        """Test SMS send when Twilio not configured"""
+        success, response = self.run_test(
+            "SMS Send (unconfigured)",
+            "POST",
+            "sms/send",
+            400,
+            data={
+                "to": "+1234567890",
+                "body": "Test SMS message",
+                "lead_id": self.lead_id if self.lead_id else None
+            }
+        )
+        return success  # Should return 400 when Twilio not configured
+
+    def test_sms_test_connection(self):
+        """Test SMS connection test"""
+        success, response = self.run_test(
+            "SMS Test Connection",
+            "POST", 
+            "sms/test-connection",
+            200
+        )
+        print(f"   Connection message: {response.get('message', 'No message')}")
+        return success
+
+    def test_email_send_unconfigured(self):
+        """Test email send when no provider connected"""
+        success, response = self.run_test(
+            "Email Send (unconfigured)",
+            "POST",
+            "email/send",
+            400,
+            data={
+                "to": "test@example.com",
+                "subject": "Test Subject",
+                "body": "Test email body",
+                "lead_id": self.lead_id if self.lead_id else None
+            }
+        )
+        return success  # Should return 400 when no email provider connected
+
+    def test_email_labels_unconfigured(self):
+        """Test email labels when Google not connected"""
+        success, response = self.run_test("Email Labels (unconfigured)", "GET", "email/labels", 400)
+        return success  # Should return 400 when Google not connected
+
+    def test_enrich_lead_with_ai_fallback(self):
+        """Test lead enrichment with AI fallback when Apollo/Clearbit not configured"""
+        if not self.lead_id:
+            print("❌ Skipping enrichment test - no lead_id")
+            return False
+        
+        print("   ⏳ This may take 10-15 seconds with AI processing...")
+        success, response = self.run_test(
+            "Enrich Lead (AI fallback)",
+            "POST",
+            "enrich/lead",
+            200,
+            data={
+                "name": "John Smith",
+                "email": "john.smith@example.com",
+                "phone": "+1234567890",
+                "linkedin": "",
+                "location": "Chicago, IL",
+                "lead_id": self.lead_id
+            }
+        )
+        
+        if success and response.get('enrichment'):
+            enrichment = response['enrichment']
+            print(f"   Enrichment sources: {enrichment.get('sources', [])}")
+            print(f"   Data quality: {enrichment.get('data_quality', 'unknown')}")
+            print(f"   Confidence: {enrichment.get('confidence', 'unknown')}")
+        
+        return success
+
     def cleanup(self):
         """Clean up test data"""
         print("\n🧹 Cleaning up test data...")
