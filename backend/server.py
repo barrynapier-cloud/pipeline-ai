@@ -486,25 +486,15 @@ async def suggest_actions(data: dict = Body(...)):
 
 @app.post('/api/ai/enrich-lead')
 async def enrich_lead(data: dict = Body(...)):
-    result = await ai_service.enrich_lead_data(
+    """Enrich lead - uses Apollo/Clearbit if configured, falls back to AI"""
+    result = await enrichment_service.enrich_lead(
         name=data.get('name', ''),
         email=data.get('email', ''),
         phone=data.get('phone', ''),
         linkedin=data.get('linkedin', ''),
-        location=data.get('location', '')
+        location=data.get('location', ''),
+        lead_id=data.get('lead_id')
     )
-    
-    # Save enrichment to lead if lead_id provided
-    lead_id = data.get('lead_id')
-    if lead_id:
-        await app.db.leads.update_one(
-            {'_id': ObjectId(lead_id)},
-            {'$set': {
-                'enrichment_data': result,
-                'updated_at': datetime.utcnow()
-            }}
-        )
-    
     return {'enrichment': result}
 
 
