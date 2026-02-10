@@ -130,6 +130,14 @@ async def lifespan(app: FastAPI):
             'writing_samples': [],
             'settings': {'notifications': True, 'auto_draft': True}
         })
+    
+    # Initialize services
+    global oauth_service, email_service, sms_service, enrichment_service
+    oauth_service = OAuthService(app.db)
+    email_service = EmailService(app.db, oauth_service)
+    sms_service = SMSService(app.db)
+    enrichment_service = EnrichmentService(app.db, ai_service)
+    
     yield
     app.mongodb_client.close()
 
