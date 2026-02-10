@@ -165,6 +165,60 @@ export default function LeadDetail() {
     }
   };
 
+  const handleSendSms = async () => {
+    if (!smsText.trim() || !lead.phone) return;
+    setSmsLoading(true);
+    try {
+      const res = await fetch(`${API}/api/sms/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: lead.phone, body: smsText, lead_id: leadId })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success('SMS sent!');
+        setSmsText('');
+        fetchLead();
+      } else {
+        toast.error(data.detail || 'SMS failed - check Twilio settings');
+      }
+    } catch (e) {
+      toast.error('SMS send failed');
+    } finally {
+      setSmsLoading(false);
+    }
+  };
+
+  const handleSendEmail = async () => {
+    if (!emailBody.trim()) return;
+    setEmailSending(true);
+    try {
+      const res = await fetch(`${API}/api/email/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: emailTo || lead.email,
+          subject: emailSubject,
+          body: emailBody,
+          lead_id: leadId
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success('Email sent!');
+        setEmailBody('');
+        setEmailSubject('');
+        fetchLead();
+      } else {
+        toast.error(data.detail || 'Email failed - check Gmail/Outlook connection');
+      }
+    } catch (e) {
+      toast.error('Email send failed');
+    } finally {
+      setEmailSending(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-[60vh]">
