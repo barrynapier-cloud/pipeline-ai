@@ -1,38 +1,38 @@
 [
   {
-    "content": "Phase 1: Get Claude integration playbook + Emergent LLM key",
-    "status": "completed"
+    "content": "Phase 3: Install dependencies (google-auth, msal, twilio, httpx)",
+    "status": "in_progress"
   },
   {
-    "content": "Phase 1: Build POC test script (email analysis + voice matching + action execution)",
-    "status": "completed"
+    "content": "Phase 3: Build OAuth service (Google + Microsoft) with configurable redirect URI",
+    "status": "pending"
   },
   {
-    "content": "Phase 1: Run POC and fix until working",
-    "status": "completed"
+    "content": "Phase 3: Build Email service (Gmail + Outlook fetch/send)",
+    "status": "pending"
   },
   {
-    "content": "Phase 2: Design agent for glassmorphism/cybertech UI",
-    "status": "completed"
+    "content": "Phase 3: Build Twilio SMS service",
+    "status": "pending"
   },
   {
-    "content": "Phase 2: Backend - Models + Core endpoints",
-    "status": "completed"
+    "content": "Phase 3: Build Apollo/Clearbit enrichment adapters",
+    "status": "pending"
   },
   {
-    "content": "Phase 2: Frontend - Kanban dashboard + Lead detail + Admin",
-    "status": "completed"
+    "content": "Phase 3: Add all new endpoints to server.py",
+    "status": "pending"
   },
   {
-    "content": "Phase 2: Real-time notifications + AI features",
-    "status": "completed"
+    "content": "Phase 3: Update Settings/Admin frontend with integration config UI",
+    "status": "pending"
   },
   {
-    "content": "Phase 2: All user stories covered in Development",
-    "status": "completed"
+    "content": "Phase 3: Inbound email processing pipeline",
+    "status": "pending"
   },
   {
-    "content": "Phase 2: End to End Testing using Testing Agent",
-    "status": "completed"
+    "content": "Phase 3: End to End Testing",
+    "status": "pending"
   }
 ]
