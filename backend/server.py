@@ -184,7 +184,9 @@ async def login(data: dict = Body(...)):
     if not user or not pwd_context.verify(data['password'], user['password_hash']):
         raise HTTPException(401, 'Invalid credentials')
     token = create_token({'sub': user['email']})
-    return {'token': token, 'user': serialize_doc(user)}
+    user_doc = serialize_doc(user)
+    user_doc.pop('password_hash', None)
+    return {'token': token, 'user': user_doc}
 
 
 @app.get('/api/auth/me')
