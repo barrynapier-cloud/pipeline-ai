@@ -33,6 +33,18 @@ pwd_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 from ai_service import AIService
 ai_service = AIService(EMERGENT_LLM_KEY)
 
+# OAuth, Email, SMS, Enrichment services (initialized after app startup)
+from oauth_service import OAuthService
+from email_service import EmailService
+from sms_service import SMSService
+from enrichment_service import EnrichmentService
+
+# Will be initialized in lifespan
+oauth_service = None
+email_service = None
+sms_service = None
+enrichment_service = None
+
 # WebSocket connection manager
 class ConnectionManager:
     def __init__(self):
