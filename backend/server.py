@@ -1,89 +1,951 @@
-from fastapi import FastAPI, APIRouter
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+import json
+import asyncio
+from datetime import datetime, timedelta
+from typing import Optional, List
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Depends, Query, Body, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
+from motor.motor_asyncio import AsyncIOMotorClient
+from bson import ObjectId
 import uuid
-from datetime import datetime, timezone
+import hashlib
 
+load_dotenv()
 
-ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+MONGO_URL = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
+DB_NAME = os.environ.get('DB_NAME', 'franchise_crm')
+EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# JWT config
+from jose import jwt, JWTError
+from passlib.context import CryptContext
 
-# Create the main app without a prefix
-app = FastAPI()
+SECRET_KEY = os.environ.get('JWT_SECRET', 'franchise-crm-secret-key-2024')
+ALGORITHM = 'HS256'
+ACCESS_TOKEN_EXPIRE_HOURS = 24
 
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+pwd_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 
+# AI Service
+from ai_service import AIService
+ai_service = AIService(EMERGENT_LLM_KEY)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+# WebSocket connection manager
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: dict = {}
     
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+    async def connect(self, websocket: WebSocket, user_id: str):
+        await websocket.accept()
+        if user_id not in self.active_connections:
+            self.active_connections[user_id] = []
+        self.active_connections[user_id].append(websocket)
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
+    def disconnect(self, websocket: WebSocket, user_id: str):
+        if user_id in self.active_connections:
+            self.active_connections[user_id] = [c for c in self.active_connections[user_id] if c != websocket]
     
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    async def send_to_user(self, user_id: str, message: dict):
+        if user_id in self.active_connections:
+            for connection in self.active_connections[user_id]:
+                try:
+                    await connection.send_json(message)
+                except:
+                    pass
+    
+    async def broadcast(self, message: dict):
+        for user_id, connections in self.active_connections.items():
+            for connection in connections:
+                try:
+                    await connection.send_json(message)
+                except:
+                    pass
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+manager = ConnectionManager()
 
-# Include the router in the main app
-app.include_router(api_router)
+def serialize_doc(doc):
+    if doc is None:
+        return None
+    if isinstance(doc, list):
+        return [serialize_doc(d) for d in doc]
+    if isinstance(doc, dict):
+        result = {}
+        for key, value in doc.items():
+            if isinstance(value, ObjectId):
+                result[key] = str(value)
+            elif isinstance(value, datetime):
+                result[key] = value.isoformat()
+            elif isinstance(value, list):
+                result[key] = [serialize_doc(v) if isinstance(v, (dict, ObjectId, datetime)) else str(v) if isinstance(v, ObjectId) else v.isoformat() if isinstance(v, datetime) else v for v in value]
+            elif isinstance(value, dict):
+                result[key] = serialize_doc(value)
+            else:
+                result[key] = value
+        if '_id' in result:
+            result['id'] = result.pop('_id')
+        return result
+    if isinstance(doc, ObjectId):
+        return str(doc)
+    if isinstance(doc, datetime):
+        return doc.isoformat()
+    return doc
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.mongodb_client = AsyncIOMotorClient(MONGO_URL)
+    app.db = app.mongodb_client[DB_NAME]
+    # Create indexes
+    await app.db.users.create_index('email', unique=True)
+    await app.db.leads.create_index([('brand_id', 1), ('stage', 1)])
+    await app.db.leads.create_index('email')
+    await app.db.touchpoints.create_index([('lead_id', 1), ('created_at', -1)])
+    await app.db.notifications.create_index([('user_id', 1), ('read', 1)])
+    
+    # Seed default admin if none exists
+    admin = await app.db.users.find_one({'role': 'admin'})
+    if not admin:
+        await app.db.users.insert_one({
+            'email': 'admin@franchise.com',
+            'name': 'Admin User',
+            'password_hash': pwd_context.hash('admin123'),
+            'role': 'admin',
+            'brands': [],
+            'created_at': datetime.utcnow(),
+            'writing_samples': [],
+            'settings': {'notifications': True, 'auto_draft': True}
+        })
+    yield
+    app.mongodb_client.close()
+
+
+app = FastAPI(title='Franchise Flow CRM', lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=['*'],
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=['*'],
+    allow_headers=['*'],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
+# Auth helpers
+def create_token(data: dict):
+    to_encode = data.copy()
+    expire = datetime.utcnow() + timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS)
+    to_encode.update({'exp': expire})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+async def get_current_user(token: str = None):
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        email = payload.get('sub')
+        if email is None:
+            return None
+        user = await app.db.users.find_one({'email': email})
+        return serialize_doc(user)
+    except JWTError:
+        return None
+
+
+# ==================== AUTH ENDPOINTS ====================
+
+@app.post('/api/auth/register')
+async def register(data: dict = Body(...)):
+    existing = await app.db.users.find_one({'email': data['email']})
+    if existing:
+        raise HTTPException(400, 'Email already registered')
+    user = {
+        'email': data['email'],
+        'name': data.get('name', ''),
+        'password_hash': pwd_context.hash(data['password']),
+        'role': data.get('role', 'rep'),
+        'brands': [],
+        'created_at': datetime.utcnow(),
+        'writing_samples': [],
+        'settings': {'notifications': True, 'auto_draft': True}
+    }
+    result = await app.db.users.insert_one(user)
+    user['_id'] = result.inserted_id
+    token = create_token({'sub': user['email']})
+    return {'token': token, 'user': serialize_doc(user)}
+
+
+@app.post('/api/auth/login')
+async def login(data: dict = Body(...)):
+    user = await app.db.users.find_one({'email': data['email']})
+    if not user or not pwd_context.verify(data['password'], user['password_hash']):
+        raise HTTPException(401, 'Invalid credentials')
+    token = create_token({'sub': user['email']})
+    return {'token': token, 'user': serialize_doc(user)}
+
+
+@app.get('/api/auth/me')
+async def get_me(token: str = Query(None)):
+    user = await get_current_user(token)
+    if not user:
+        raise HTTPException(401, 'Not authenticated')
+    return {'user': user}
+
+
+# ==================== BRANDS ENDPOINTS ====================
+
+@app.get('/api/brands')
+async def get_brands():
+    brands = await app.db.brands.find().to_list(100)
+    return {'brands': serialize_doc(brands)}
+
+
+@app.post('/api/brands')
+async def create_brand(data: dict = Body(...)):
+    brand = {
+        'name': data['name'],
+        'description': data.get('description', ''),
+        'logo_url': data.get('logo_url', ''),
+        'pipeline_stages': data.get('pipeline_stages', [
+            {'id': 'new_inquiry', 'name': 'New Inquiry', 'order': 0, 'color': '#00F0FF'},
+            {'id': 'qualified', 'name': 'Qualified', 'order': 1, 'color': '#2E84FF'},
+            {'id': 'discovery', 'name': 'Discovery', 'order': 2, 'color': '#AA78FF'},
+            {'id': 'under_review', 'name': 'Under Review', 'order': 3, 'color': '#FFB347'},
+            {'id': 'negotiation', 'name': 'Negotiation', 'order': 4, 'color': '#FF6B6B'},
+            {'id': 'closed_won', 'name': 'Closed Won', 'order': 5, 'color': '#2BC48A'},
+            {'id': 'closed_lost', 'name': 'Closed Lost', 'order': 6, 'color': '#6B7280'}
+        ]),
+        'settings': data.get('settings', {
+            'auto_respond': False,
+            'auto_enrich': True,
+            'default_sequence_id': None
+        }),
+        'created_at': datetime.utcnow(),
+        'updated_at': datetime.utcnow()
+    }
+    result = await app.db.brands.insert_one(brand)
+    brand['_id'] = result.inserted_id
+    return {'brand': serialize_doc(brand)}
+
+
+@app.put('/api/brands/{brand_id}')
+async def update_brand(brand_id: str, data: dict = Body(...)):
+    data['updated_at'] = datetime.utcnow()
+    await app.db.brands.update_one({'_id': ObjectId(brand_id)}, {'$set': data})
+    brand = await app.db.brands.find_one({'_id': ObjectId(brand_id)})
+    return {'brand': serialize_doc(brand)}
+
+
+@app.delete('/api/brands/{brand_id}')
+async def delete_brand(brand_id: str):
+    await app.db.brands.delete_one({'_id': ObjectId(brand_id)})
+    return {'success': True}
+
+
+# ==================== LEADS ENDPOINTS ====================
+
+@app.get('/api/leads')
+async def get_leads(brand_id: str = Query(None), stage: str = Query(None), search: str = Query(None)):
+    query = {}
+    if brand_id:
+        query['brand_id'] = brand_id
+    if stage:
+        query['stage'] = stage
+    if search:
+        query['$or'] = [
+            {'first_name': {'$regex': search, '$options': 'i'}},
+            {'last_name': {'$regex': search, '$options': 'i'}},
+            {'email': {'$regex': search, '$options': 'i'}},
+            {'company': {'$regex': search, '$options': 'i'}}
+        ]
+    leads = await app.db.leads.find(query).sort('updated_at', -1).to_list(500)
+    return {'leads': serialize_doc(leads)}
+
+
+@app.get('/api/leads/kanban/{brand_id}')
+async def get_kanban_leads(brand_id: str):
+    brand = await app.db.brands.find_one({'_id': ObjectId(brand_id)})
+    if not brand:
+        raise HTTPException(404, 'Brand not found')
+    
+    leads = await app.db.leads.find({'brand_id': brand_id}).sort('updated_at', -1).to_list(500)
+    
+    stages = brand.get('pipeline_stages', [])
+    kanban = {}
+    for stage in stages:
+        kanban[stage['id']] = {
+            'stage': serialize_doc(stage),
+            'leads': []
+        }
+    
+    for lead in leads:
+        stage_id = lead.get('stage', 'new_inquiry')
+        if stage_id in kanban:
+            kanban[stage_id]['leads'].append(serialize_doc(lead))
+        elif kanban:
+            first_stage = list(kanban.keys())[0]
+            kanban[first_stage]['leads'].append(serialize_doc(lead))
+    
+    return {'kanban': kanban, 'brand': serialize_doc(brand)}
+
+
+@app.post('/api/leads')
+async def create_lead(data: dict = Body(...)):
+    lead = {
+        'brand_id': data.get('brand_id', ''),
+        'first_name': data.get('first_name', ''),
+        'last_name': data.get('last_name', ''),
+        'email': data.get('email', ''),
+        'phone': data.get('phone', ''),
+        'company': data.get('company', ''),
+        'location': data.get('location', ''),
+        'source': data.get('source', 'manual'),
+        'stage': data.get('stage', 'new_inquiry'),
+        'score': data.get('score', 50),
+        'assigned_to': data.get('assigned_to', ''),
+        'tags': data.get('tags', []),
+        'notes': data.get('notes', ''),
+        'linkedin': data.get('linkedin', ''),
+        'industry_experience': data.get('industry_experience', ''),
+        'investment_capacity': data.get('investment_capacity', ''),
+        'enrichment_data': data.get('enrichment_data', {}),
+        'custom_fields': data.get('custom_fields', {}),
+        'last_touchpoint': None,
+        'next_followup': None,
+        'created_at': datetime.utcnow(),
+        'updated_at': datetime.utcnow()
+    }
+    result = await app.db.leads.insert_one(lead)
+    lead['_id'] = result.inserted_id
+    
+    # Create notification
+    await create_notification(
+        'new_lead',
+        f"New lead: {lead['first_name']} {lead['last_name']}",
+        {'lead_id': str(result.inserted_id), 'brand_id': lead['brand_id']}
+    )
+    
+    return {'lead': serialize_doc(lead)}
+
+
+@app.get('/api/leads/{lead_id}')
+async def get_lead(lead_id: str):
+    lead = await app.db.leads.find_one({'_id': ObjectId(lead_id)})
+    if not lead:
+        raise HTTPException(404, 'Lead not found')
+    
+    # Get touchpoints
+    touchpoints = await app.db.touchpoints.find({'lead_id': lead_id}).sort('created_at', -1).to_list(100)
+    
+    return {'lead': serialize_doc(lead), 'touchpoints': serialize_doc(touchpoints)}
+
+
+@app.put('/api/leads/{lead_id}')
+async def update_lead(lead_id: str, data: dict = Body(...)):
+    data['updated_at'] = datetime.utcnow()
+    # Remove id field if present
+    data.pop('id', None)
+    data.pop('_id', None)
+    await app.db.leads.update_one({'_id': ObjectId(lead_id)}, {'$set': data})
+    lead = await app.db.leads.find_one({'_id': ObjectId(lead_id)})
+    return {'lead': serialize_doc(lead)}
+
+
+@app.post('/api/leads/{lead_id}/move-stage')
+async def move_lead_stage(lead_id: str, data: dict = Body(...)):
+    new_stage = data['stage']
+    lead = await app.db.leads.find_one({'_id': ObjectId(lead_id)})
+    if not lead:
+        raise HTTPException(404, 'Lead not found')
+    
+    old_stage = lead.get('stage', '')
+    
+    await app.db.leads.update_one(
+        {'_id': ObjectId(lead_id)},
+        {'$set': {'stage': new_stage, 'updated_at': datetime.utcnow()}}
+    )
+    
+    # Create stage change touchpoint
+    await app.db.touchpoints.insert_one({
+        'lead_id': lead_id,
+        'type': 'stage_change',
+        'content': f"Stage changed from {old_stage} to {new_stage}",
+        'direction': 'system',
+        'metadata': {'old_stage': old_stage, 'new_stage': new_stage},
+        'created_at': datetime.utcnow()
+    })
+    
+    # Notification
+    await create_notification(
+        'stage_change',
+        f"{lead['first_name']} {lead['last_name']} moved to {new_stage}",
+        {'lead_id': lead_id, 'old_stage': old_stage, 'new_stage': new_stage}
+    )
+    
+    updated = await app.db.leads.find_one({'_id': ObjectId(lead_id)})
+    return {'lead': serialize_doc(updated)}
+
+
+@app.post('/api/leads/{lead_id}/touchpoint')
+async def add_touchpoint(lead_id: str, data: dict = Body(...)):
+    touchpoint = {
+        'lead_id': lead_id,
+        'type': data.get('type', 'note'),
+        'content': data.get('content', ''),
+        'direction': data.get('direction', 'outbound'),
+        'metadata': data.get('metadata', {}),
+        'created_at': datetime.utcnow()
+    }
+    result = await app.db.touchpoints.insert_one(touchpoint)
+    touchpoint['_id'] = result.inserted_id
+    
+    # Update lead's last touchpoint
+    await app.db.leads.update_one(
+        {'_id': ObjectId(lead_id)},
+        {'$set': {'last_touchpoint': datetime.utcnow(), 'updated_at': datetime.utcnow()}}
+    )
+    
+    return {'touchpoint': serialize_doc(touchpoint)}
+
+
+@app.delete('/api/leads/{lead_id}')
+async def delete_lead(lead_id: str):
+    await app.db.leads.delete_one({'_id': ObjectId(lead_id)})
+    await app.db.touchpoints.delete_many({'lead_id': lead_id})
+    return {'success': True}
+
+
+# ==================== AI ENDPOINTS ====================
+
+@app.post('/api/ai/analyze-email')
+async def analyze_email(data: dict = Body(...)):
+    result = await ai_service.analyze_inbound_email(
+        data.get('from_email', ''),
+        data.get('subject', ''),
+        data.get('body', ''),
+        data.get('brand_name', '')
+    )
+    return {'analysis': result}
+
+
+@app.post('/api/ai/draft-reply')
+async def draft_reply(data: dict = Body(...)):
+    # Get user writing samples
+    writing_samples = data.get('writing_samples', [])
+    
+    result = await ai_service.draft_reply(
+        lead_name=data.get('lead_name', ''),
+        lead_context=data.get('lead_context', ''),
+        reply_type=data.get('reply_type', 'email'),
+        writing_samples=writing_samples,
+        brand_name=data.get('brand_name', ''),
+        instructions=data.get('instructions', '')
+    )
+    return {'draft': result}
+
+
+@app.post('/api/ai/suggest-actions')
+async def suggest_actions(data: dict = Body(...)):
+    result = await ai_service.suggest_next_actions(
+        lead_data=data.get('lead_data', {}),
+        brand_name=data.get('brand_name', ''),
+        touchpoint_history=data.get('touchpoint_history', [])
+    )
+    return {'suggestions': result}
+
+
+@app.post('/api/ai/enrich-lead')
+async def enrich_lead(data: dict = Body(...)):
+    result = await ai_service.enrich_lead_data(
+        name=data.get('name', ''),
+        email=data.get('email', ''),
+        phone=data.get('phone', ''),
+        linkedin=data.get('linkedin', ''),
+        location=data.get('location', '')
+    )
+    
+    # Save enrichment to lead if lead_id provided
+    lead_id = data.get('lead_id')
+    if lead_id:
+        await app.db.leads.update_one(
+            {'_id': ObjectId(lead_id)},
+            {'$set': {
+                'enrichment_data': result,
+                'updated_at': datetime.utcnow()
+            }}
+        )
+    
+    return {'enrichment': result}
+
+
+# ==================== TEMPLATES ENDPOINTS ====================
+
+@app.get('/api/templates')
+async def get_templates(brand_id: str = Query(None)):
+    query = {}
+    if brand_id:
+        query['brand_id'] = brand_id
+    templates = await app.db.templates.find(query).to_list(100)
+    return {'templates': serialize_doc(templates)}
+
+
+@app.post('/api/templates')
+async def create_template(data: dict = Body(...)):
+    template = {
+        'brand_id': data.get('brand_id', ''),
+        'name': data.get('name', ''),
+        'type': data.get('type', 'email'),
+        'subject': data.get('subject', ''),
+        'body': data.get('body', ''),
+        'variables': data.get('variables', []),
+        'category': data.get('category', 'general'),
+        'created_at': datetime.utcnow(),
+        'updated_at': datetime.utcnow()
+    }
+    result = await app.db.templates.insert_one(template)
+    template['_id'] = result.inserted_id
+    return {'template': serialize_doc(template)}
+
+
+@app.put('/api/templates/{template_id}')
+async def update_template(template_id: str, data: dict = Body(...)):
+    data['updated_at'] = datetime.utcnow()
+    data.pop('id', None)
+    data.pop('_id', None)
+    await app.db.templates.update_one({'_id': ObjectId(template_id)}, {'$set': data})
+    template = await app.db.templates.find_one({'_id': ObjectId(template_id)})
+    return {'template': serialize_doc(template)}
+
+
+@app.delete('/api/templates/{template_id}')
+async def delete_template(template_id: str):
+    await app.db.templates.delete_one({'_id': ObjectId(template_id)})
+    return {'success': True}
+
+
+# ==================== SEQUENCES ENDPOINTS ====================
+
+@app.get('/api/sequences')
+async def get_sequences(brand_id: str = Query(None)):
+    query = {}
+    if brand_id:
+        query['brand_id'] = brand_id
+    sequences = await app.db.sequences.find(query).to_list(100)
+    return {'sequences': serialize_doc(sequences)}
+
+
+@app.post('/api/sequences')
+async def create_sequence(data: dict = Body(...)):
+    sequence = {
+        'brand_id': data.get('brand_id', ''),
+        'name': data.get('name', ''),
+        'description': data.get('description', ''),
+        'trigger_stage': data.get('trigger_stage', ''),
+        'steps': data.get('steps', []),
+        'active': data.get('active', False),
+        'created_at': datetime.utcnow(),
+        'updated_at': datetime.utcnow()
+    }
+    result = await app.db.sequences.insert_one(sequence)
+    sequence['_id'] = result.inserted_id
+    return {'sequence': serialize_doc(sequence)}
+
+
+@app.put('/api/sequences/{sequence_id}')
+async def update_sequence(sequence_id: str, data: dict = Body(...)):
+    data['updated_at'] = datetime.utcnow()
+    data.pop('id', None)
+    data.pop('_id', None)
+    await app.db.sequences.update_one({'_id': ObjectId(sequence_id)}, {'$set': data})
+    sequence = await app.db.sequences.find_one({'_id': ObjectId(sequence_id)})
+    return {'sequence': serialize_doc(sequence)}
+
+
+@app.delete('/api/sequences/{sequence_id}')
+async def delete_sequence(sequence_id: str):
+    await app.db.sequences.delete_one({'_id': ObjectId(sequence_id)})
+    return {'success': True}
+
+
+# ==================== NOTIFICATIONS ====================
+
+async def create_notification(ntype: str, message: str, data: dict = None):
+    notification = {
+        'type': ntype,
+        'message': message,
+        'data': data or {},
+        'read': False,
+        'created_at': datetime.utcnow()
+    }
+    result = await app.db.notifications.insert_one(notification)
+    notification['_id'] = result.inserted_id
+    
+    # Broadcast via WebSocket
+    await manager.broadcast({
+        'type': 'notification',
+        'notification': serialize_doc(notification)
+    })
+    
+    return notification
+
+
+@app.get('/api/notifications')
+async def get_notifications(limit: int = Query(20), unread_only: bool = Query(False)):
+    query = {}
+    if unread_only:
+        query['read'] = False
+    notifications = await app.db.notifications.find(query).sort('created_at', -1).to_list(limit)
+    unread_count = await app.db.notifications.count_documents({'read': False})
+    return {'notifications': serialize_doc(notifications), 'unread_count': unread_count}
+
+
+@app.post('/api/notifications/mark-read')
+async def mark_notifications_read(data: dict = Body(...)):
+    ids = data.get('ids', [])
+    if ids:
+        object_ids = [ObjectId(i) for i in ids]
+        await app.db.notifications.update_many(
+            {'_id': {'$in': object_ids}},
+            {'$set': {'read': True}}
+        )
+    else:
+        await app.db.notifications.update_many({}, {'$set': {'read': True}})
+    return {'success': True}
+
+
+# ==================== REPORTS ====================
+
+@app.get('/api/reports/pipeline')
+async def get_pipeline_report(brand_id: str = Query(None)):
+    query = {}
+    if brand_id:
+        query['brand_id'] = brand_id
+    
+    leads = await app.db.leads.find(query).to_list(1000)
+    
+    # Stage distribution
+    stage_counts = {}
+    total_score = 0
+    for lead in leads:
+        stage = lead.get('stage', 'unknown')
+        stage_counts[stage] = stage_counts.get(stage, 0) + 1
+        total_score += lead.get('score', 0)
+    
+    # Time metrics
+    now = datetime.utcnow()
+    recent_leads = [l for l in leads if l.get('created_at') and (now - l['created_at']).days <= 30]
+    
+    # Source distribution
+    source_counts = {}
+    for lead in leads:
+        source = lead.get('source', 'unknown')
+        source_counts[source] = source_counts.get(source, 0) + 1
+    
+    avg_score = total_score / len(leads) if leads else 0
+    
+    return {
+        'report': {
+            'total_leads': len(leads),
+            'new_this_month': len(recent_leads),
+            'avg_score': round(avg_score, 1),
+            'stage_distribution': stage_counts,
+            'source_distribution': source_counts,
+            'conversion_rate': round(
+                (stage_counts.get('closed_won', 0) / len(leads) * 100) if leads else 0, 1
+            )
+        }
+    }
+
+
+@app.get('/api/reports/activity')
+async def get_activity_report(days: int = Query(30)):
+    since = datetime.utcnow() - timedelta(days=days)
+    
+    touchpoints = await app.db.touchpoints.find(
+        {'created_at': {'$gte': since}}
+    ).sort('created_at', -1).to_list(500)
+    
+    # Group by day
+    daily_activity = {}
+    type_counts = {}
+    for tp in touchpoints:
+        day = tp['created_at'].strftime('%Y-%m-%d')
+        daily_activity[day] = daily_activity.get(day, 0) + 1
+        tp_type = tp.get('type', 'unknown')
+        type_counts[tp_type] = type_counts.get(tp_type, 0) + 1
+    
+    return {
+        'report': {
+            'total_touchpoints': len(touchpoints),
+            'daily_activity': daily_activity,
+            'type_distribution': type_counts
+        }
+    }
+
+
+# ==================== ADMIN ====================
+
+@app.get('/api/admin/users')
+async def get_users():
+    users = await app.db.users.find({}, {'password_hash': 0}).to_list(100)
+    return {'users': serialize_doc(users)}
+
+
+@app.post('/api/admin/users')
+async def create_user(data: dict = Body(...)):
+    existing = await app.db.users.find_one({'email': data['email']})
+    if existing:
+        raise HTTPException(400, 'Email already exists')
+    user = {
+        'email': data['email'],
+        'name': data.get('name', ''),
+        'password_hash': pwd_context.hash(data.get('password', 'changeme123')),
+        'role': data.get('role', 'rep'),
+        'brands': data.get('brands', []),
+        'created_at': datetime.utcnow(),
+        'writing_samples': [],
+        'settings': {'notifications': True, 'auto_draft': True}
+    }
+    result = await app.db.users.insert_one(user)
+    user['_id'] = result.inserted_id
+    del user['password_hash']
+    return {'user': serialize_doc(user)}
+
+
+@app.put('/api/admin/users/{user_id}')
+async def update_user(user_id: str, data: dict = Body(...)):
+    update = {}
+    if 'name' in data:
+        update['name'] = data['name']
+    if 'role' in data:
+        update['role'] = data['role']
+    if 'brands' in data:
+        update['brands'] = data['brands']
+    if 'password' in data:
+        update['password_hash'] = pwd_context.hash(data['password'])
+    
+    await app.db.users.update_one({'_id': ObjectId(user_id)}, {'$set': update})
+    user = await app.db.users.find_one({'_id': ObjectId(user_id)}, {'password_hash': 0})
+    return {'user': serialize_doc(user)}
+
+
+@app.delete('/api/admin/users/{user_id}')
+async def delete_user(user_id: str):
+    await app.db.users.delete_one({'_id': ObjectId(user_id)})
+    return {'success': True}
+
+
+# ==================== WRITING SAMPLES ====================
+
+@app.get('/api/writing-samples')
+async def get_writing_samples(token: str = Query(None)):
+    user = await get_current_user(token)
+    if not user:
+        # Return global samples
+        samples = await app.db.writing_samples.find().to_list(50)
+        return {'samples': serialize_doc(samples)}
+    return {'samples': user.get('writing_samples', [])}
+
+
+@app.post('/api/writing-samples')
+async def add_writing_sample(data: dict = Body(...)):
+    sample = {
+        'text': data.get('text', ''),
+        'context': data.get('context', ''),
+        'created_at': datetime.utcnow()
+    }
+    
+    # Store globally
+    result = await app.db.writing_samples.insert_one(sample)
+    sample['_id'] = result.inserted_id
+    return {'sample': serialize_doc(sample)}
+
+
+# ==================== BOT API ====================
+
+@app.get('/api/bot/leads')
+async def bot_get_leads(
+    api_key: str = Query(...),
+    brand_id: str = Query(None),
+    stage: str = Query(None),
+    limit: int = Query(20)
+):
+    # Validate API key
+    key_doc = await app.db.api_keys.find_one({'key': api_key, 'active': True})
+    if not key_doc:
+        raise HTTPException(401, 'Invalid API key')
+    
+    query = {}
+    if brand_id:
+        query['brand_id'] = brand_id
+    if stage:
+        query['stage'] = stage
+    
+    leads = await app.db.leads.find(query).sort('updated_at', -1).to_list(limit)
+    return {'leads': serialize_doc(leads)}
+
+
+@app.get('/api/bot/pipeline-status')
+async def bot_pipeline_status(api_key: str = Query(...), brand_id: str = Query(None)):
+    key_doc = await app.db.api_keys.find_one({'key': api_key, 'active': True})
+    if not key_doc:
+        raise HTTPException(401, 'Invalid API key')
+    
+    query = {}
+    if brand_id:
+        query['brand_id'] = brand_id
+    
+    leads = await app.db.leads.find(query).to_list(1000)
+    stage_counts = {}
+    for lead in leads:
+        stage = lead.get('stage', 'unknown')
+        stage_counts[stage] = stage_counts.get(stage, 0) + 1
+    
+    return {'pipeline_status': stage_counts, 'total_leads': len(leads)}
+
+
+@app.post('/api/bot/actions')
+async def bot_perform_action(api_key: str = Query(...), data: dict = Body(...)):
+    key_doc = await app.db.api_keys.find_one({'key': api_key, 'active': True})
+    if not key_doc:
+        raise HTTPException(401, 'Invalid API key')
+    
+    action = data.get('action')
+    
+    if action == 'move_stage':
+        lead_id = data.get('lead_id')
+        new_stage = data.get('stage')
+        result = await move_lead_stage(lead_id, {'stage': new_stage})
+        return result
+    elif action == 'add_note':
+        lead_id = data.get('lead_id')
+        result = await add_touchpoint(lead_id, {
+            'type': 'note',
+            'content': data.get('content', ''),
+            'direction': 'system'
+        })
+        return result
+    elif action == 'draft_reply':
+        result = await draft_reply(data)
+        return result
+    else:
+        raise HTTPException(400, f'Unknown action: {action}')
+
+
+# ==================== API KEYS ====================
+
+@app.get('/api/api-keys')
+async def get_api_keys():
+    keys = await app.db.api_keys.find().to_list(50)
+    return {'api_keys': serialize_doc(keys)}
+
+
+@app.post('/api/api-keys')
+async def create_api_key(data: dict = Body(...)):
+    key = f"fcrm_{uuid.uuid4().hex[:24]}"
+    api_key = {
+        'name': data.get('name', 'API Key'),
+        'key': key,
+        'permissions': data.get('permissions', ['read', 'write']),
+        'active': True,
+        'created_at': datetime.utcnow()
+    }
+    result = await app.db.api_keys.insert_one(api_key)
+    api_key['_id'] = result.inserted_id
+    return {'api_key': serialize_doc(api_key)}
+
+
+@app.delete('/api/api-keys/{key_id}')
+async def delete_api_key(key_id: str):
+    await app.db.api_keys.delete_one({'_id': ObjectId(key_id)})
+    return {'success': True}
+
+
+# ==================== INTEGRATION SETTINGS ====================
+
+@app.get('/api/settings/integrations')
+async def get_integration_settings():
+    settings = await app.db.integration_settings.find_one({'_id': 'global'})
+    if not settings:
+        settings = {
+            '_id': 'global',
+            'gmail': {'connected': False, 'client_id': '', 'scopes': ['gmail.readonly', 'gmail.send', 'gmail.labels']},
+            'twilio': {'connected': False, 'account_sid': '', 'from_number': ''},
+            'apollo': {'connected': False, 'api_key_set': False},
+            'clearbit': {'connected': False, 'api_key_set': False}
+        }
+        await app.db.integration_settings.insert_one(settings)
+    return {'settings': serialize_doc(settings)}
+
+
+@app.put('/api/settings/integrations')
+async def update_integration_settings(data: dict = Body(...)):
+    await app.db.integration_settings.update_one(
+        {'_id': 'global'},
+        {'$set': data},
+        upsert=True
+    )
+    settings = await app.db.integration_settings.find_one({'_id': 'global'})
+    return {'settings': serialize_doc(settings)}
+
+
+# ==================== DASHBOARD STATS ====================
+
+@app.get('/api/dashboard/stats')
+async def get_dashboard_stats():
+    total_leads = await app.db.leads.count_documents({})
+    total_brands = await app.db.brands.count_documents({})
+    unread_notifs = await app.db.notifications.count_documents({'read': False})
+    
+    # Recent activity
+    recent = await app.db.touchpoints.find().sort('created_at', -1).to_list(5)
+    
+    # Active leads (not closed)
+    active_leads = await app.db.leads.count_documents({
+        'stage': {'$nin': ['closed_won', 'closed_lost']}
+    })
+    
+    # This month leads
+    month_start = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0)
+    new_this_month = await app.db.leads.count_documents({
+        'created_at': {'$gte': month_start}
+    })
+    
+    return {
+        'stats': {
+            'total_leads': total_leads,
+            'active_leads': active_leads,
+            'total_brands': total_brands,
+            'unread_notifications': unread_notifs,
+            'new_this_month': new_this_month,
+            'recent_activity': serialize_doc(recent)
+        }
+    }
+
+
+# ==================== WEBSOCKET ====================
+
+@app.websocket('/api/ws/{user_id}')
+async def websocket_endpoint(websocket: WebSocket, user_id: str):
+    await manager.connect(websocket, user_id)
+    try:
+        while True:
+            data = await websocket.receive_text()
+            # Handle incoming messages if needed
+    except WebSocketDisconnect:
+        manager.disconnect(websocket, user_id)
+
+
+# ==================== HEALTH ====================
+
+@app.get('/api/health')
+async def health():
+    return {'status': 'ok', 'service': 'Franchise Flow CRM'}
+
+
+if __name__ == '__main__':
+    import uvicorn
+    uvicorn.run(app, host='0.0.0.0', port=8001)
