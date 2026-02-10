@@ -175,7 +175,9 @@ async def register(data: dict = Body(...)):
     result = await app.db.users.insert_one(user)
     user['_id'] = result.inserted_id
     token = create_token({'sub': user['email']})
-    return {'token': token, 'user': serialize_doc(user)}
+    user_doc = serialize_doc(user)
+    user_doc.pop('password_hash', None)
+    return {'token': token, 'user': user_doc}
 
 
 @app.post('/api/auth/login')
