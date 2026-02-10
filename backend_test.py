@@ -1,0 +1,508 @@
+#!/usr/bin/env python3
+
+import requests
+import sys
+import time
+import json
+from datetime import datetime
+
+class FranchiseCRMTester:
+    def __init__(self, base_url="https://franchise-flow-3.preview.emergentagent.com"):
+        self.base_url = base_url
+        self.token = None
+        self.user = None
+        self.brand_id = None
+        self.lead_id = None
+        self.template_id = None
+        self.sequence_id = None
+        self.tests_run = 0
+        self.tests_passed = 0
+
+    def run_test(self, name, method, endpoint, expected_status, data=None, headers=None):
+        """Run a single API test"""
+        url = f"{self.base_url}/api/{endpoint}"
+        request_headers = {'Content-Type': 'application/json'}
+        if headers:
+            request_headers.update(headers)
+
+        self.tests_run += 1
+        print(f"\n🔍 Testing {name}...")
+        print(f"   URL: {method} {url}")
+        
+        try:
+            if method == 'GET':
+                response = requests.get(url, headers=request_headers)
+            elif method == 'POST':
+                response = requests.post(url, json=data, headers=request_headers)
+            elif method == 'PUT':
+                response = requests.put(url, json=data, headers=request_headers)
+            elif method == 'DELETE':
+                response = requests.delete(url, headers=request_headers)
+            else:
+                raise ValueError(f"Unsupported method: {method}")
+
+            success = response.status_code == expected_status
+            if success:
+                self.tests_passed += 1
+                print(f"✅ Passed - Status: {response.status_code}")
+                try:
+                    response_data = response.json()
+                    return True, response_data
+                except:
+                    return True, {}
+            else:
+                print(f"❌ Failed - Expected {expected_status}, got {response.status_code}")
+                try:
+                    error_detail = response.json()
+                    print(f"   Error detail: {error_detail}")
+                except:
+                    print(f"   Response text: {response.text[:200]}")
+                return False, {}
+
+        except Exception as e:
+            print(f"❌ Failed - Error: {str(e)}")
+            return False, {}
+
+    def test_health_check(self):
+        """Test basic health endpoint"""
+        return self.run_test("Health Check", "GET", "health", 200)
+
+    def test_auth_login(self):
+        """Test login with default credentials"""
+        success, response = self.run_test(
+            "Admin Login",
+            "POST",
+            "auth/login",
+            200,
+            data={"email": "admin@franchise.com", "password": "admin123"}
+        )
+        if success and 'token' in response:
+            self.token = response['token']
+            self.user = response['user']
+            print(f"   Token: {self.token[:20]}...")
+            return True
+        return False
+
+    def test_auth_me(self):
+        """Test auth/me endpoint with token"""
+        return self.run_test(
+            "Auth Me Check",
+            "GET",
+            f"auth/me?token={self.token}",
+            200
+        )
+
+    def test_register_new_user(self):
+        """Test user registration"""
+        timestamp = int(time.time())
+        return self.run_test(
+            "User Registration",
+            "POST",
+            "auth/register",
+            200,
+            data={
+                "email": f"test{timestamp}@franchise.com",
+                "password": "testpass123",
+                "name": "Test User"
+            }
+        )
+
+    def test_brands_get(self):
+        """Test getting brands list"""
+        return self.run_test("Get Brands", "GET", "brands", 200)
+
+    def test_brands_create(self):
+        """Test brand creation"""
+        timestamp = int(time.time())
+        success, response = self.run_test(
+            "Create Brand",
+            "POST",
+            "brands",
+            200,
+            data={
+                "name": f"TestBrand_{timestamp}",
+                "description": "Test brand for API testing"
+            }
+        )
+        if success and 'brand' in response:
+            self.brand_id = response['brand']['id']
+            print(f"   Created brand ID: {self.brand_id}")
+            return True
+        return False
+
+    def test_kanban_leads(self):
+        """Test kanban leads endpoint"""
+        if not self.brand_id:
+            print("❌ Skipping kanban test - no brand_id")
+            return False
+        return self.run_test("Get Kanban Leads", "GET", f"leads/kanban/{self.brand_id}", 200)
+
+    def test_leads_create(self):
+        """Test lead creation"""
+        if not self.brand_id:
+            print("❌ Skipping lead creation - no brand_id")
+            return False
+        
+        timestamp = int(time.time())
+        success, response = self.run_test(
+            "Create Lead",
+            "POST",
+            "leads",
+            200,
+            data={
+                "brand_id": self.brand_id,
+                "first_name": "John",
+                "last_name": f"TestLead_{timestamp}",
+                "email": f"testlead{timestamp}@email.com",
+                "phone": "+1234567890",
+                "company": "Test Corp",
+                "location": "New York, NY",
+                "source": "api_test",
+                "stage": "new_inquiry"
+            }
+        )
+        if success and 'lead' in response:
+            self.lead_id = response['lead']['id']
+            print(f"   Created lead ID: {self.lead_id}")
+            return True
+        return False
+
+    def test_lead_detail(self):
+        """Test get lead detail"""
+        if not self.lead_id:
+            print("❌ Skipping lead detail - no lead_id")
+            return False
+        return self.run_test("Get Lead Detail", "GET", f"leads/{self.lead_id}", 200)
+
+    def test_lead_stage_change(self):
+        """Test moving lead to different stage"""
+        if not self.lead_id:
+            print("❌ Skipping stage change - no lead_id")
+            return False
+        return self.run_test(
+            "Change Lead Stage",
+            "POST",
+            f"leads/{self.lead_id}/move-stage",
+            200,
+            data={"stage": "qualified"}
+        )
+
+    def test_lead_add_note(self):
+        """Test adding note to lead"""
+        if not self.lead_id:
+            print("❌ Skipping note add - no lead_id")
+            return False
+        return self.run_test(
+            "Add Lead Note",
+            "POST",
+            f"leads/{self.lead_id}/touchpoint",
+            200,
+            data={
+                "type": "note",
+                "content": "Test note from API testing",
+                "direction": "internal"
+            }
+        )
+
+    def test_ai_analyze_email(self):
+        """Test AI email analysis (may take time)"""
+        print("   ⏳ This may take 10-15 seconds with AI processing...")
+        return self.run_test(
+            "AI Email Analysis",
+            "POST",
+            "ai/analyze-email",
+            200,
+            data={
+                "from_email": "prospective.franchisee@gmail.com",
+                "subject": "Interested in BurgerBoss Franchise",
+                "body": "Hi, I'm John Smith from Chicago. I've been in the restaurant business for 5 years and I'm interested in opening a BurgerBoss franchise. I have about $200k to invest. Can you send me more information?",
+                "brand_name": "BurgerBoss"
+            }
+        )
+
+    def test_ai_draft_reply(self):
+        """Test AI draft reply generation"""
+        print("   ⏳ This may take 10-15 seconds with AI processing...")
+        return self.run_test(
+            "AI Draft Reply",
+            "POST",
+            "ai/draft-reply",
+            200,
+            data={
+                "lead_name": "John Smith",
+                "lead_context": json.dumps({
+                    "stage": "qualified",
+                    "location": "Chicago",
+                    "experience": "5 years restaurant",
+                    "investment": "$200k"
+                }),
+                "reply_type": "email",
+                "brand_name": "BurgerBoss",
+                "writing_samples": []
+            }
+        )
+
+    def test_ai_suggest_actions(self):
+        """Test AI action suggestions"""
+        if not self.lead_id:
+            print("❌ Skipping AI actions - no lead_id")
+            return False
+        
+        print("   ⏳ This may take 10-15 seconds with AI processing...")
+        return self.run_test(
+            "AI Suggest Actions",
+            "POST",
+            "ai/suggest-actions",
+            200,
+            data={
+                "lead_data": {
+                    "first_name": "John",
+                    "last_name": "Smith",
+                    "stage": "qualified",
+                    "score": 75,
+                    "location": "Chicago"
+                },
+                "brand_name": "BurgerBoss",
+                "touchpoint_history": []
+            }
+        )
+
+    def test_ai_enrich_lead(self):
+        """Test AI lead enrichment"""
+        if not self.lead_id:
+            print("❌ Skipping AI enrich - no lead_id")
+            return False
+        
+        print("   ⏳ This may take 10-15 seconds with AI processing...")
+        return self.run_test(
+            "AI Enrich Lead",
+            "POST",
+            "ai/enrich-lead",
+            200,
+            data={
+                "lead_id": self.lead_id,
+                "name": "John Smith",
+                "email": "john.smith@email.com",
+                "phone": "+1234567890",
+                "location": "Chicago, IL"
+            }
+        )
+
+    def test_templates_crud(self):
+        """Test templates CRUD operations"""
+        if not self.brand_id:
+            print("❌ Skipping templates - no brand_id")
+            return False
+        
+        # Create template
+        timestamp = int(time.time())
+        success, response = self.run_test(
+            "Create Template",
+            "POST",
+            "templates",
+            200,
+            data={
+                "brand_id": self.brand_id,
+                "name": f"Test Template {timestamp}",
+                "type": "email",
+                "subject": "Welcome to Our Franchise Program",
+                "body": "Hi {{first_name}}, thank you for your interest...",
+                "category": "welcome"
+            }
+        )
+        if success and 'template' in response:
+            self.template_id = response['template']['id']
+            print(f"   Created template ID: {self.template_id}")
+        
+        # Get templates
+        self.run_test("Get Templates", "GET", f"templates?brand_id={self.brand_id}", 200)
+        
+        # Update template
+        if self.template_id:
+            self.run_test(
+                "Update Template",
+                "PUT",
+                f"templates/{self.template_id}",
+                200,
+                data={"subject": "Updated Welcome Message"}
+            )
+        
+        return success
+
+    def test_sequences_crud(self):
+        """Test sequences CRUD operations"""
+        if not self.brand_id:
+            print("❌ Skipping sequences - no brand_id")
+            return False
+        
+        # Create sequence
+        timestamp = int(time.time())
+        success, response = self.run_test(
+            "Create Sequence",
+            "POST",
+            "sequences",
+            200,
+            data={
+                "brand_id": self.brand_id,
+                "name": f"Test Sequence {timestamp}",
+                "description": "Welcome sequence for new leads",
+                "trigger_stage": "new_inquiry",
+                "steps": [
+                    {"day": 0, "type": "email", "template_id": None, "subject": "Welcome"},
+                    {"day": 3, "type": "email", "template_id": None, "subject": "Follow up"}
+                ],
+                "active": True
+            }
+        )
+        if success and 'sequence' in response:
+            self.sequence_id = response['sequence']['id']
+            print(f"   Created sequence ID: {self.sequence_id}")
+        
+        # Get sequences
+        self.run_test("Get Sequences", "GET", f"sequences?brand_id={self.brand_id}", 200)
+        
+        return success
+
+    def test_reports(self):
+        """Test reports endpoints"""
+        self.run_test("Pipeline Report", "GET", "reports/pipeline", 200)
+        self.run_test("Activity Report", "GET", "reports/activity?days=30", 200)
+        return True
+
+    def test_admin_users(self):
+        """Test admin user management"""
+        self.run_test("Get Users", "GET", "admin/users", 200)
+        
+        # Create test user
+        timestamp = int(time.time())
+        success, response = self.run_test(
+            "Create Admin User",
+            "POST",
+            "admin/users",
+            200,
+            data={
+                "email": f"admin{timestamp}@franchise.com",
+                "name": "Test Admin",
+                "role": "rep",
+                "password": "testpass123"
+            }
+        )
+        return success
+
+    def test_api_keys(self):
+        """Test API keys management"""
+        self.run_test("Get API Keys", "GET", "api-keys", 200)
+        
+        # Create API key
+        timestamp = int(time.time())
+        success, response = self.run_test(
+            "Create API Key",
+            "POST",
+            "api-keys",
+            200,
+            data={
+                "name": f"Test Key {timestamp}",
+                "permissions": ["read", "write"]
+            }
+        )
+        if success and 'api_key' in response:
+            key_id = response['api_key']['id']
+            print(f"   Created API key ID: {key_id}")
+        return success
+
+    def test_notifications(self):
+        """Test notifications system"""
+        self.run_test("Get Notifications", "GET", "notifications?limit=10", 200)
+        self.run_test("Mark All Read", "POST", "notifications/mark-read", 200, data={})
+        return True
+
+    def test_dashboard_stats(self):
+        """Test dashboard statistics"""
+        return self.run_test("Dashboard Stats", "GET", "dashboard/stats", 200)
+
+    def test_integration_settings(self):
+        """Test integration settings"""
+        self.run_test("Get Integration Settings", "GET", "settings/integrations", 200)
+        return True
+
+    def cleanup(self):
+        """Clean up test data"""
+        print("\n🧹 Cleaning up test data...")
+        
+        # Delete template
+        if self.template_id:
+            self.run_test("Delete Template", "DELETE", f"templates/{self.template_id}", 200)
+        
+        # Delete sequence
+        if self.sequence_id:
+            self.run_test("Delete Sequence", "DELETE", f"sequences/{self.sequence_id}", 200)
+        
+        # Delete lead
+        if self.lead_id:
+            self.run_test("Delete Lead", "DELETE", f"leads/{self.lead_id}", 200)
+        
+        # Delete brand
+        if self.brand_id:
+            self.run_test("Delete Brand", "DELETE", f"brands/{self.brand_id}", 200)
+
+def main():
+    print("🚀 Starting Franchise CRM API Tests")
+    print("=" * 50)
+    
+    tester = FranchiseCRMTester()
+    
+    # Core functionality tests
+    test_suite = [
+        tester.test_health_check,
+        tester.test_auth_login,
+        tester.test_auth_me,
+        tester.test_register_new_user,
+        tester.test_dashboard_stats,
+        tester.test_brands_get,
+        tester.test_brands_create,
+        tester.test_kanban_leads,
+        tester.test_leads_create,
+        tester.test_lead_detail,
+        tester.test_lead_stage_change,
+        tester.test_lead_add_note,
+        tester.test_templates_crud,
+        tester.test_sequences_crud,
+        tester.test_reports,
+        tester.test_admin_users,
+        tester.test_api_keys,
+        tester.test_notifications,
+        tester.test_integration_settings,
+        
+        # AI tests (may take time)
+        tester.test_ai_analyze_email,
+        tester.test_ai_draft_reply,
+        tester.test_ai_suggest_actions,
+        tester.test_ai_enrich_lead,
+    ]
+    
+    # Run basic tests
+    for test in test_suite:
+        try:
+            test()
+            time.sleep(0.5)  # Brief pause between tests
+        except Exception as e:
+            print(f"❌ Test failed with exception: {str(e)}")
+    
+    # Cleanup
+    tester.cleanup()
+    
+    # Results
+    print("\n" + "=" * 50)
+    print(f"📊 Test Results: {tester.tests_passed}/{tester.tests_run} passed")
+    
+    if tester.tests_passed == tester.tests_run:
+        print("🎉 All tests passed!")
+        return 0
+    else:
+        failed = tester.tests_run - tester.tests_passed
+        success_rate = (tester.tests_passed / tester.tests_run) * 100
+        print(f"⚠️  {failed} tests failed (Success rate: {success_rate:.1f}%)")
+        return 1
+
+if __name__ == "__main__":
+    sys.exit(main())
