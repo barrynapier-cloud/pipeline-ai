@@ -601,6 +601,220 @@ class FranchiseCRMTester:
             print(f"   Confidence: {enrichment.get('confidence', 'unknown')}")
         
         return success
+    
+    # ==================== PHASE 4: RBAC, AUDIT, BOT API, ADVANCED REPORTS ====================
+
+    def test_audit_logs(self):
+        """Test audit logs endpoint"""
+        success, response = self.run_test("Get Audit Logs", "GET", "audit/logs?days=30&limit=50", 200)
+        if success:
+            logs = response.get('logs', [])
+            print(f"   Found {len(logs)} audit log entries")
+            # Look for login entries
+            login_entries = [log for log in logs if log.get('action') in ['login_success', 'login_failed']]
+            print(f"   Found {len(login_entries)} login-related entries")
+        return success
+
+    def test_audit_stats(self):
+        """Test audit statistics"""
+        success, response = self.run_test("Get Audit Stats", "GET", "audit/stats?days=30", 200)
+        if success:
+            stats = response.get('stats', {})
+            print(f"   Total events: {stats.get('total_events', 0)}")
+            print(f"   Action breakdown: {len(stats.get('action_breakdown', {}))}")
+            print(f"   Top users: {len(stats.get('top_users', []))}")
+        return success
+
+    def test_reports_velocity(self):
+        """Test pipeline velocity report"""
+        success, response = self.run_test("Pipeline Velocity Report", "GET", "reports/velocity?days=90", 200)
+        if success:
+            velocity = response.get('velocity', {})
+            print(f"   Velocity data for {len(velocity)} stages")
+            for stage, data in velocity.items():
+                print(f"     {stage}: {data.get('avg_days', 0)} avg days")
+        return success
+
+    def test_reports_funnel(self):
+        """Test conversion funnel report"""
+        success, response = self.run_test("Conversion Funnel Report", "GET", "reports/funnel", 200)
+        if success:
+            funnel_data = response.get('funnel', {})
+            print(f"   Win rate: {funnel_data.get('win_rate', 0)}%")
+            print(f"   Total leads: {funnel_data.get('total_leads', 0)}")
+            print(f"   Overall conversion: {funnel_data.get('overall_conversion', 0)}%")
+            print(f"   Funnel stages: {len(funnel_data.get('funnel', []))}")
+        return success
+
+    def test_reports_team_performance(self):
+        """Test team performance report"""
+        success, response = self.run_test("Team Performance Report", "GET", "reports/team-performance?days=30", 200)
+        if success:
+            performance = response.get('performance', [])
+            print(f"   Performance data for {len(performance)} team members")
+            for member in performance[:3]:  # Show first 3
+                print(f"     {member.get('name', 'Unknown')}: {member.get('conversion_rate', 0)}% conversion")
+        return success
+
+    def test_reports_trends(self):
+        """Test activity trends report"""
+        success, response = self.run_test("Activity Trends Report", "GET", "reports/trends?days=30", 200)
+        if success:
+            trends = response.get('trends', [])
+            print(f"   Trend data for {len(trends)} time periods")
+            if trends:
+                recent = trends[-1] if trends else {}
+                print(f"   Most recent: {recent.get('touchpoints', 0)} touchpoints, {recent.get('new_leads', 0)} new leads")
+        return success
+
+    def test_reports_response_time(self):
+        """Test response time report"""
+        success, response = self.run_test("Response Time Report", "GET", "reports/response-time?days=90", 200)
+        if success:
+            response_time = response.get('response_time', {})
+            print(f"   Avg response time: {response_time.get('avg_hours', 0)}h")
+            print(f"   Under 1h: {response_time.get('under_1h', 0)}")
+            print(f"   Under 24h: {response_time.get('under_24h', 0)}")
+            print(f"   Over 48h: {response_time.get('over_48h', 0)}")
+        return success
+
+    def test_reports_sources(self):
+        """Test lead source analysis report"""
+        success, response = self.run_test("Lead Source Analysis", "GET", "reports/sources", 200)
+        if success:
+            sources = response.get('sources', [])
+            print(f"   Source analysis for {len(sources)} lead sources")
+            for source in sources[:3]:  # Show first 3
+                print(f"     {source.get('source', 'Unknown')}: {source.get('count', 0)} leads, {source.get('conversion_rate', 0)}% conversion")
+        return success
+
+    def test_bot_api_without_key(self):
+        """Test bot API endpoints without API key (should fail)"""
+        success, response = self.run_test("Bot API No Key", "GET", "bot/leads", 401)
+        return success  # Should return 401
+
+    def test_bot_api_with_invalid_key(self):
+        """Test bot API endpoints with invalid API key"""
+        success, response = self.run_test(
+            "Bot API Invalid Key", 
+            "GET", 
+            "bot/leads?api_key=invalid_key_123", 
+            401
+        )
+        return success  # Should return 401
+
+    def test_bot_api_leads(self):
+        """Test bot API leads endpoint with valid key"""
+        if not self.api_key:
+            print("❌ Skipping bot API test - no API key")
+            return False
+        
+        success, response = self.run_test(
+            "Bot API Get Leads",
+            "GET",
+            f"bot/leads?api_key={self.api_key}&limit=10",
+            200
+        )
+        if success:
+            leads = response.get('leads', [])
+            print(f"   Bot API returned {len(leads)} leads")
+        return success
+
+    def test_bot_api_pipeline_status(self):
+        """Test bot API pipeline status endpoint"""
+        if not self.api_key:
+            print("❌ Skipping bot pipeline test - no API key")
+            return False
+        
+        success, response = self.run_test(
+            "Bot API Pipeline Status",
+            "GET",
+            f"bot/pipeline-status?api_key={self.api_key}",
+            200
+        )
+        if success:
+            status = response.get('pipeline_status', {})
+            print(f"   Pipeline status: {len(status)} stages")
+            print(f"   Total leads: {response.get('total_leads', 0)}")
+            print(f"   Avg score: {response.get('avg_score', 0)}")
+        return success
+
+    def test_bot_api_lead_detail(self):
+        """Test bot API single lead detail"""
+        if not self.api_key or not self.lead_id:
+            print("❌ Skipping bot lead detail - missing API key or lead_id")
+            return False
+        
+        success, response = self.run_test(
+            "Bot API Lead Detail",
+            "GET",
+            f"bot/lead/{self.lead_id}?api_key={self.api_key}",
+            200
+        )
+        if success:
+            lead = response.get('lead', {})
+            touchpoints = response.get('touchpoints', [])
+            print(f"   Lead: {lead.get('first_name', '')} {lead.get('last_name', '')}")
+            print(f"   Touchpoints: {len(touchpoints)}")
+        return success
+
+    def test_bot_api_rate_limit(self):
+        """Test bot API rate limit status"""
+        if not self.api_key:
+            print("❌ Skipping rate limit test - no API key")
+            return False
+        
+        success, response = self.run_test(
+            "Bot API Rate Limit Status",
+            "GET",
+            f"bot/rate-limit?api_key={self.api_key}",
+            200
+        )
+        if success:
+            rate_limit = response.get('rate_limit', {})
+            print(f"   Requests this minute: {rate_limit.get('requests_this_minute', 0)}")
+            print(f"   Requests this hour: {rate_limit.get('requests_this_hour', 0)}")
+            print(f"   Limit per minute: {rate_limit.get('limit_per_minute', 0)}")
+            print(f"   Limit per hour: {rate_limit.get('limit_per_hour', 0)}")
+        return success
+
+    def test_bot_api_actions(self):
+        """Test bot API actions endpoint"""
+        if not self.api_key or not self.lead_id:
+            print("❌ Skipping bot actions test - missing API key or lead_id")
+            return False
+        
+        # Test move stage action
+        success, response = self.run_test(
+            "Bot API Move Stage Action",
+            "POST",
+            f"bot/actions?api_key={self.api_key}",
+            200,
+            data={
+                "action": "move_stage",
+                "lead_id": self.lead_id,
+                "stage": "discovery"
+            }
+        )
+        if success:
+            print("   ✅ Stage move action successful")
+        
+        # Test add note action
+        success2, response2 = self.run_test(
+            "Bot API Add Note Action",
+            "POST",
+            f"bot/actions?api_key={self.api_key}",
+            200,
+            data={
+                "action": "add_note",
+                "lead_id": self.lead_id,
+                "content": "Note added via Bot API testing"
+            }
+        )
+        if success2:
+            print("   ✅ Add note action successful")
+        
+        return success and success2
 
     def cleanup(self):
         """Clean up test data"""
