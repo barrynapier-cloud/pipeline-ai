@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useApp } from '../App';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
