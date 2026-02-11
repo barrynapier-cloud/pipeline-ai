@@ -65,7 +65,7 @@ export default function Settings() {
 
   const fetchIntegrations = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/api/settings/integrations`);
+      const res = await fetch(`${API}/api/settings/integrations`, { headers: getAuthHeaders() });
       const data = await res.json();
       const s = data.settings;
       setIntegrations(s);
