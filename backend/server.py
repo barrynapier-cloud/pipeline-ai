@@ -39,11 +39,17 @@ from email_service import EmailService
 from sms_service import SMSService
 from enrichment_service import EnrichmentService
 
+# RBAC, Audit, Rate Limiting, Reporting
+from rbac import check_permission, require_role, AuditLogger, bot_rate_limiter, ROLE_LEVELS
+from reporting_service import ReportingService
+
 # Will be initialized in lifespan
 oauth_service = None
 email_service = None
 sms_service = None
 enrichment_service = None
+audit_logger = None
+reporting_service = None
 
 # WebSocket connection manager
 class ConnectionManager:
