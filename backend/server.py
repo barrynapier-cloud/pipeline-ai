@@ -797,13 +797,13 @@ async def get_activity_report(days: int = Query(30)):
 # ==================== ADMIN ====================
 
 @app.get('/api/admin/users')
-async def get_users():
+async def get_users(current_user: dict = Depends(require_admin)):
     users = await app.db.users.find({}, {'password_hash': 0}).to_list(100)
     return {'users': serialize_doc(users)}
 
 
 @app.post('/api/admin/users')
-async def create_user(data: dict = Body(...)):
+async def create_user(data: dict = Body(...), current_user: dict = Depends(require_admin)):
     existing = await app.db.users.find_one({'email': data['email']})
     if existing:
         raise HTTPException(400, 'Email already exists')
