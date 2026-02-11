@@ -157,13 +157,14 @@ async def lifespan(app: FastAPI):
         })
     
     # Initialize services
-    global oauth_service, email_service, sms_service, enrichment_service, audit_logger, reporting_service
+    global oauth_service, email_service, sms_service, enrichment_service, audit_logger, reporting_service, automation_service
     oauth_service = OAuthService(app.db)
     email_service = EmailService(app.db, oauth_service)
     sms_service = SMSService(app.db)
     enrichment_service = EnrichmentService(app.db, ai_service)
     audit_logger = AuditLogger(app.db)
     reporting_service = ReportingService(app.db)
+    automation_service = AutomationService(app.db, ai_service, email_service, sms_service, oauth_service)
     
     # Create audit log indexes
     await app.db.audit_logs.create_index([('timestamp', -1)])
