@@ -1482,7 +1482,7 @@ async def bot_get_lead(lead_id: str, api_key: str = Query(None)):
 
 
 @app.post('/api/bot/actions')
-async def bot_perform_action(api_key: str = Query(...), data: dict = Body(...)):
+async def bot_perform_action(api_key: str = Query(None), data: dict = Body(...)):
     """Bot API: Perform actions on leads"""
     key_doc = await validate_bot_key(api_key, 'write')
     
