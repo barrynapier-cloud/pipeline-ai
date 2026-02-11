@@ -1531,7 +1531,7 @@ async def bot_perform_action(api_key: str = Query(None), data: dict = Body(...))
 
 
 @app.get('/api/bot/rate-limit')
-async def bot_rate_limit_status(api_key: str = Query(...)):
+async def bot_rate_limit_status(api_key: str = Query(None)):
     """Bot API: Check rate limit status"""
     await validate_bot_key(api_key, 'read')
     usage = bot_rate_limiter.get_usage(api_key)
