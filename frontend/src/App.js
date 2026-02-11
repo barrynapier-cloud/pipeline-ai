@@ -222,7 +222,8 @@ function App() {
     notifications, setNotifications, fetchNotifications, unreadCount,
     sidebarCollapsed, setSidebarCollapsed,
     stats, fetchStats,
-    login, register, logout
+    login, register, logout,
+    getAuthHeaders
   };
 
   return (
