@@ -98,7 +98,7 @@ export default function Brands() {
         <Button
           data-testid="brand-create-button"
           onClick={() => setCreateOpen(true)}
-          className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300"
+          className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90"
         >
           <Plus className="w-4 h-4 mr-2" /> Add Brand
         </Button>
@@ -188,7 +188,7 @@ export default function Brands() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="border-white/10 text-white/60">Cancel</Button>
-            <Button onClick={handleCreate} className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300">Create</Button>
+            <Button onClick={handleCreate} className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90">Create</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -220,7 +220,7 @@ export default function Brands() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditOpen(false)} className="border-white/10 text-white/60">Cancel</Button>
-            <Button onClick={handleSaveStages} className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300">Save Pipeline</Button>
+            <Button onClick={handleSaveStages} className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90">Save Pipeline</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
