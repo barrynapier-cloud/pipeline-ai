@@ -227,17 +227,24 @@ export default function Dashboard() {
       {/* Stats Bar */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         {[
-          { label: 'Total Leads', value: stats?.total_leads || 0, color: 'cyan' },
-          { label: 'Active', value: stats?.active_leads || 0, color: 'blue' },
-          { label: 'New This Month', value: stats?.new_this_month || 0, color: 'violet' },
-          { label: 'Brands', value: stats?.total_brands || 0, color: 'green' },
-        ].map(stat => (
-          <div key={stat.label} className="glass rounded-xl p-4 glass-hover transition-all duration-200">
-            <p className="text-xs text-white/40 uppercase tracking-wider mb-1">{stat.label}</p>
-            <p className="text-2xl font-bold tabular-nums" style={{ fontFamily: 'Space Grotesk', color: stat.color === 'cyan' ? '#00F0FF' : stat.color === 'blue' ? '#2E84FF' : stat.color === 'violet' ? '#AA78FF' : '#2BC48A' }}>
+          { label: 'Total Leads', value: stats?.total_leads || 0, color: '#00F0FF', glow: 'cyan' },
+          { label: 'Active', value: stats?.active_leads || 0, color: '#FF0080', glow: 'pink' },
+          { label: 'New This Month', value: stats?.new_this_month || 0, color: '#AA78FF', glow: 'violet' },
+          { label: 'Brands', value: stats?.total_brands || 0, color: '#2BC48A', glow: 'green' },
+        ].map((stat, i) => (
+          <motion.div
+            key={stat.label}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.08, duration: 0.4 }}
+            className="glass rounded-xl p-4 card-lift gradient-border relative overflow-hidden"
+          >
+            <p className="text-[10px] text-white/35 uppercase tracking-wider mb-1">{stat.label}</p>
+            <p className="text-3xl font-bold tabular-nums" style={{ fontFamily: 'Space Grotesk', color: stat.color }}>
               {stat.value}
             </p>
-          </div>
+            <div className="absolute top-0 right-0 w-16 h-16 rounded-full opacity-5" style={{ background: stat.color, filter: 'blur(20px)' }} />
+          </motion.div>
         ))}
       </div>
 
