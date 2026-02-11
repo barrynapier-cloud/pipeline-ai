@@ -432,7 +432,7 @@ export default function Dashboard() {
               data-testid="ai-analyze-submit"
               onClick={handleAnalyzeEmail}
               disabled={analyzing || !emailText.trim()}
-              className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300"
+              className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90"
             >
               {analyzing ? (
                 <div className="flex items-center gap-2">
