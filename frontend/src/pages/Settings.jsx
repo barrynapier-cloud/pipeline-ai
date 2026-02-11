@@ -148,7 +148,7 @@ export default function Settings() {
 
       const res = await fetch(`${API}/api/settings/integrations`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(payload)
       });
       
