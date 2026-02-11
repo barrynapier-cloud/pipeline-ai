@@ -1357,7 +1357,7 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
 
 @app.get('/api/health')
 async def health():
-    return {'status': 'ok', 'service': 'Franchise Flow CRM'}
+    return {'status': 'ok', 'service': 'HyperLead CRM'}
 
 
 if __name__ == '__main__':
