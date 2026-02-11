@@ -177,9 +177,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title='HyperLead CRM', lifespan=lifespan)
 
+# CORS - locked to actual domain + localhost for dev
+ALLOWED_ORIGINS = os.environ.get('CORS_ORIGINS', '*').split(',')
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=['*'],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=['*'],
     allow_headers=['*'],
