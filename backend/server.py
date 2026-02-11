@@ -142,7 +142,7 @@ async def lifespan(app: FastAPI):
     app.mongodb_client.close()
 
 
-app = FastAPI(title='Franchise Flow CRM', lifespan=lifespan)
+app = FastAPI(title='HyperLead CRM', lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
