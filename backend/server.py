@@ -42,6 +42,7 @@ from enrichment_service import EnrichmentService
 # RBAC, Audit, Rate Limiting, Reporting
 from rbac import check_permission, require_role, AuditLogger, bot_rate_limiter, ROLE_LEVELS
 from reporting_service import ReportingService
+from automation_service import AutomationService
 
 # Will be initialized in lifespan
 oauth_service = None
