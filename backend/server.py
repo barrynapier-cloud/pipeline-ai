@@ -260,6 +260,8 @@ from fastapi import Request
 
 @app.post('/api/auth/register')
 async def register(data: dict = Body(...)):
+    if not data.get('password') or len(data['password']) < 6:
+        raise HTTPException(400, 'Password must be at least 6 characters')
     existing = await app.db.users.find_one({'email': data['email']})
     if existing:
         raise HTTPException(400, 'Email already registered')
