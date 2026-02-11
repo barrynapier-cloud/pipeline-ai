@@ -1469,7 +1469,7 @@ async def bot_pipeline_status(api_key: str = Query(None), brand_id: str = Query(
 
 
 @app.get('/api/bot/lead/{lead_id}')
-async def bot_get_lead(lead_id: str, api_key: str = Query(...)):
+async def bot_get_lead(lead_id: str, api_key: str = Query(None)):
     """Bot API: Get single lead detail"""
     await validate_bot_key(api_key, 'read')
     
