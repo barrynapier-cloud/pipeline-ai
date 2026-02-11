@@ -1418,7 +1418,7 @@ async def validate_bot_key(api_key: str, required_perm: str = 'read'):
 
 @app.get('/api/bot/leads')
 async def bot_get_leads(
-    api_key: str = Query(...),
+    api_key: str = Query(None),
     brand_id: str = Query(None),
     stage: str = Query(None),
     search: str = Query(None),
