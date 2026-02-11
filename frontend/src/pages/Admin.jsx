@@ -74,7 +74,7 @@ export default function Admin() {
 
   const handleDeleteUser = async (id) => {
     if (!window.confirm('Delete user?')) return;
-    await fetch(`${API}/api/admin/users/${id}`, { method: 'DELETE' });
+    await fetch(`${API}/api/admin/users/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
     toast.success('User deleted'); fetchUsers();
   };
 
