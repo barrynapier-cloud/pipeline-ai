@@ -1370,6 +1370,7 @@ async def get_dashboard_stats():
 
 @app.get('/api/audit/logs')
 async def get_audit_logs(
+    current_user: dict = Depends(require_manager),
     action: str = Query(None),
     user_email: str = Query(None),
     severity: str = Query(None),
