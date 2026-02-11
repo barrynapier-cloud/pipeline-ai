@@ -1,22 +1,22 @@
 [
   {
     "content": "Production: Enforce RBAC middleware on all protected endpoints",
-    "status": "in_progress"
+    "status": "completed"
   },
   {
     "content": "Production: Bearer token auth + lock CORS + login rate limiting",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Production: Background inbox poller (auto Gmail fetch + AI process)",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Production: Automated sequence runner (stage-triggered steps)",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Production: End to End Testing",
-    "status": "pending"
+    "status": "in_progress"
   }
 ]
