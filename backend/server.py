@@ -223,10 +223,16 @@ async def register(data: dict = Body(...)):
 async def login(data: dict = Body(...)):
     user = await app.db.users.find_one({'email': data['email']})
     if not user or not pwd_context.verify(data['password'], user['password_hash']):
+        if audit_logger:
+            await audit_logger.log('login_failed', user_email=data.get('email', ''), severity='warning',
+                                   details={'reason': 'invalid_credentials'})
         raise HTTPException(401, 'Invalid credentials')
     token = create_token({'sub': user['email']})
     user_doc = serialize_doc(user)
     user_doc.pop('password_hash', None)
+    if audit_logger:
+        await audit_logger.log('login_success', user_email=user['email'], user_id=str(user['_id']),
+                               details={'role': user.get('role', '')})
     return {'token': token, 'user': user_doc}
 
 
