@@ -824,7 +824,7 @@ async def create_user(data: dict = Body(...), current_user: dict = Depends(requi
 
 
 @app.put('/api/admin/users/{user_id}')
-async def update_user(user_id: str, data: dict = Body(...)):
+async def update_user(user_id: str, data: dict = Body(...), current_user: dict = Depends(require_admin)):
     update = {}
     if 'name' in data:
         update['name'] = data['name']
@@ -837,12 +837,16 @@ async def update_user(user_id: str, data: dict = Body(...)):
     
     await app.db.users.update_one({'_id': ObjectId(user_id)}, {'$set': update})
     user = await app.db.users.find_one({'_id': ObjectId(user_id)}, {'password_hash': 0})
+    if audit_logger:
+        await audit_logger.log('user_updated', user_email=current_user.get('email',''), resource_type='user', resource_id=user_id, details=update)
     return {'user': serialize_doc(user)}
 
 
 @app.delete('/api/admin/users/{user_id}')
-async def delete_user(user_id: str):
+async def delete_user(user_id: str, current_user: dict = Depends(require_admin)):
     await app.db.users.delete_one({'_id': ObjectId(user_id)})
+    if audit_logger:
+        await audit_logger.log('user_deleted', user_email=current_user.get('email',''), resource_type='user', resource_id=user_id, severity='warning')
     return {'success': True}
 
 
