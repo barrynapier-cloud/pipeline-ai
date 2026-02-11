@@ -143,7 +143,7 @@ export default function LoginPage() {
           </div>
 
           <div className="mt-6 pt-4 border-t border-white/8">
-            <p className="text-[11px] text-white/25 text-center font-mono">admin@franchise.com / admin123</p>
+            <p className="text-[11px] text-white/25 text-center font-mono">barrynapier@gmail.com / admin123</p>
           </div>
         </motion.div>
       </motion.div>
