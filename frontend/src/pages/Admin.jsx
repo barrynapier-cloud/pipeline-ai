@@ -64,7 +64,7 @@ export default function Admin() {
   const handleCreateUser = async () => {
     try {
       const res = await fetch(`${API}/api/admin/users`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: getAuthHeaders(),
         body: JSON.stringify(userForm)
       });
       if (res.ok) { toast.success('User created'); setCreateUserOpen(false); setUserForm({ name: '', email: '', password: '', role: 'rep' }); fetchUsers(); }
