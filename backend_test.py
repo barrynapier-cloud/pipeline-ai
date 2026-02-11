@@ -864,6 +864,27 @@ def main():
         tester.test_notifications,
         tester.test_integration_settings,
         
+        # Phase 4: RBAC, Audit Logging
+        tester.test_audit_logs,
+        tester.test_audit_stats,
+        
+        # Phase 4: Advanced Reporting
+        tester.test_reports_velocity,
+        tester.test_reports_funnel,
+        tester.test_reports_team_performance,
+        tester.test_reports_trends,
+        tester.test_reports_response_time,
+        tester.test_reports_sources,
+        
+        # Phase 4: Hardened Bot API
+        tester.test_bot_api_without_key,
+        tester.test_bot_api_with_invalid_key,
+        tester.test_bot_api_leads,
+        tester.test_bot_api_pipeline_status,
+        tester.test_bot_api_lead_detail,
+        tester.test_bot_api_rate_limit,
+        tester.test_bot_api_actions,
+        
         # Phase 3: OAuth Integration Tests
         tester.test_oauth_status,
         tester.test_oauth_google_start_unconfigured,
