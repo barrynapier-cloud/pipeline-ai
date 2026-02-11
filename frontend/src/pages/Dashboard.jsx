@@ -207,17 +207,21 @@ export default function Dashboard() {
   if (!activeBrand) {
     return (
       <div data-testid="dashboard-page" className="flex items-center justify-center h-[60vh]">
-        <div className="text-center glass rounded-2xl p-12 max-w-md">
-          <Building2 className="w-12 h-12 text-cyan-400/50 mx-auto mb-4" />
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="text-center glass rounded-2xl p-12 max-w-md gradient-border gradient-border-always"
+        >
+          <Building2 className="w-12 h-12 text-pink-500/50 mx-auto mb-4" />
           <h2 className="text-xl font-semibold text-white mb-2" style={{ fontFamily: 'Space Grotesk' }}>No Brand Selected</h2>
-          <p className="text-sm text-white/50 mb-4">Create a brand to start managing your franchise pipeline.</p>
+          <p className="text-sm text-white/40 mb-4">Create a brand to start managing your franchise pipeline.</p>
           <Button
             onClick={() => navigate('/brands')}
-            className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300"
+            className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90"
           >
             <Plus className="w-4 h-4 mr-2" /> Create Brand
           </Button>
-        </div>
+        </motion.div>
       </div>
     );
   }
