@@ -283,7 +283,11 @@ async def register(data: dict = Body(...)):
 
 @app.post('/api/auth/login')
 async def login(data: dict = Body(...)):
-    user = await app.db.users.find_one({'email': data['email']})
+    email = data.get('email', '')
+    # Rate limit check
+    if not check_login_rate(email):
+        raise HTTPException(429, 'Too many login attempts. Try again in 1 minute.')
+    user = await app.db.users.find_one({'email': email})
     if not user or not pwd_context.verify(data['password'], user['password_hash']):
         if audit_logger:
             await audit_logger.log('login_failed', user_email=data.get('email', ''), severity='warning',
