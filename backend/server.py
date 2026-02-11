@@ -1362,6 +1362,274 @@ async def get_dashboard_stats():
     }
 
 
+# ==================== AUDIT LOGS ====================
+
+@app.get('/api/audit/logs')
+async def get_audit_logs(
+    action: str = Query(None),
+    user_email: str = Query(None),
+    severity: str = Query(None),
+    resource_type: str = Query(None),
+    days: int = Query(30),
+    limit: int = Query(100),
+    skip: int = Query(0)
+):
+    """Get audit logs with filtering"""
+    filters = {}
+    if action:
+        filters['action'] = action
+    if user_email:
+        filters['user_email'] = user_email
+    if severity:
+        filters['severity'] = severity
+    if resource_type:
+        filters['resource_type'] = resource_type
+    if days:
+        from datetime import timedelta as td
+        filters['timestamp'] = {'$gte': datetime.utcnow() - td(days=days)}
+    
+    logs, total = await audit_logger.get_logs(filters=filters, limit=limit, skip=skip)
+    return {'logs': serialize_doc(logs), 'total': total, 'limit': limit, 'skip': skip}
+
+
+@app.get('/api/audit/stats')
+async def get_audit_stats(days: int = Query(30)):
+    """Get audit log statistics"""
+    stats = await audit_logger.get_stats(days=days)
+    return {'stats': stats}
+
+
+@app.get('/api/audit/user/{user_email}')
+async def get_user_audit(user_email: str, days: int = Query(30)):
+    """Get audit log for a specific user"""
+    logs = await audit_logger.get_user_activity(user_email, days=days)
+    return {'logs': serialize_doc(logs), 'total': len(logs)}
+
+
+# ==================== ADVANCED REPORTING ====================
+
+@app.get('/api/reports/velocity')
+async def get_velocity_report(brand_id: str = Query(None), days: int = Query(90)):
+    """Pipeline velocity - avg time per stage"""
+    velocity = await reporting_service.pipeline_velocity(brand_id=brand_id, days=days)
+    return {'velocity': velocity}
+
+
+@app.get('/api/reports/funnel')
+async def get_funnel_report(brand_id: str = Query(None)):
+    """Conversion funnel analysis"""
+    funnel = await reporting_service.conversion_funnel(brand_id=brand_id)
+    return {'funnel': funnel}
+
+
+@app.get('/api/reports/team-performance')
+async def get_team_performance(days: int = Query(30)):
+    """Team performance metrics"""
+    performance = await reporting_service.team_performance(days=days)
+    return {'performance': performance}
+
+
+@app.get('/api/reports/trends')
+async def get_activity_trends(days: int = Query(30)):
+    """Activity trends over time"""
+    trends = await reporting_service.activity_trends(days=days)
+    return {'trends': trends}
+
+
+@app.get('/api/reports/response-time')
+async def get_response_time_report(brand_id: str = Query(None), days: int = Query(90)):
+    """Time to first response metrics"""
+    response_time = await reporting_service.time_to_first_response(brand_id=brand_id, days=days)
+    return {'response_time': response_time}
+
+
+@app.get('/api/reports/sources')
+async def get_source_report(brand_id: str = Query(None)):
+    """Lead source analysis"""
+    sources = await reporting_service.lead_source_analysis(brand_id=brand_id)
+    return {'sources': sources}
+
+
+# ==================== HARDENED BOT API ====================
+
+async def validate_bot_key(api_key: str, required_perm: str = 'read'):
+    """Validate bot API key with rate limiting and permission check"""
+    if not api_key:
+        raise HTTPException(401, 'API key required')
+    
+    key_doc = await app.db.api_keys.find_one({'key': api_key, 'active': True})
+    if not key_doc:
+        raise HTTPException(401, 'Invalid or inactive API key')
+    
+    # Rate limit check
+    allowed, info = bot_rate_limiter.check_rate(api_key)
+    if not allowed:
+        raise HTTPException(429, detail=info)
+    
+    # Permission check
+    permissions = key_doc.get('permissions', [])
+    if required_perm not in permissions and 'admin' not in permissions:
+        raise HTTPException(403, f'API key lacks \"{required_perm}\" permission')
+    
+    # Log usage
+    await app.db.api_keys.update_one(
+        {'_id': key_doc['_id']},
+        {'$set': {'last_used': datetime.utcnow()},
+         '$inc': {'total_requests': 1}}
+    )
+    
+    if audit_logger:
+        await audit_logger.log('bot_api_request', user_email=f"api_key:{key_doc.get('name','')}",
+                               details={'endpoint': required_perm, 'key_name': key_doc.get('name', '')})
+    
+    return key_doc
+
+
+@app.get('/api/bot/leads')
+async def bot_get_leads(
+    api_key: str = Query(...),
+    brand_id: str = Query(None),
+    stage: str = Query(None),
+    search: str = Query(None),
+    limit: int = Query(20)
+):
+    """Bot API: Search and list leads"""
+    await validate_bot_key(api_key, 'read')
+    
+    query = {}
+    if brand_id:
+        query['brand_id'] = brand_id
+    if stage:
+        query['stage'] = stage
+    if search:
+        query['$or'] = [
+            {'first_name': {'$regex': search, '$options': 'i'}},
+            {'last_name': {'$regex': search, '$options': 'i'}},
+            {'email': {'$regex': search, '$options': 'i'}},
+            {'company': {'$regex': search, '$options': 'i'}}
+        ]
+    
+    leads = await app.db.leads.find(query).sort('updated_at', -1).to_list(min(limit, 100))
+    return {'leads': serialize_doc(leads), 'count': len(leads)}
+
+
+@app.get('/api/bot/pipeline-status')
+async def bot_pipeline_status(api_key: str = Query(...), brand_id: str = Query(None)):
+    """Bot API: Get pipeline overview"""
+    await validate_bot_key(api_key, 'read')
+    
+    query = {}
+    if brand_id:
+        query['brand_id'] = brand_id
+    
+    leads = await app.db.leads.find(query).to_list(5000)
+    stage_counts = {}
+    total_score = 0
+    for lead in leads:
+        stage = lead.get('stage', 'unknown')
+        stage_counts[stage] = stage_counts.get(stage, 0) + 1
+        total_score += lead.get('score', 0)
+    
+    return {
+        'pipeline_status': stage_counts,
+        'total_leads': len(leads),
+        'avg_score': round(total_score / len(leads), 1) if leads else 0
+    }
+
+
+@app.get('/api/bot/lead/{lead_id}')
+async def bot_get_lead(lead_id: str, api_key: str = Query(...)):
+    """Bot API: Get single lead detail"""
+    await validate_bot_key(api_key, 'read')
+    
+    lead = await app.db.leads.find_one({'_id': ObjectId(lead_id)})
+    if not lead:
+        raise HTTPException(404, 'Lead not found')
+    
+    touchpoints = await app.db.touchpoints.find({'lead_id': lead_id}).sort('created_at', -1).to_list(20)
+    return {'lead': serialize_doc(lead), 'touchpoints': serialize_doc(touchpoints)}
+
+
+@app.post('/api/bot/actions')
+async def bot_perform_action(api_key: str = Query(...), data: dict = Body(...)):
+    """Bot API: Perform actions on leads"""
+    key_doc = await validate_bot_key(api_key, 'write')
+    
+    action = data.get('action')
+    if not action:
+        raise HTTPException(400, 'Action is required')
+    
+    if action == 'move_stage':
+        lead_id = data.get('lead_id')
+        new_stage = data.get('stage')
+        if not lead_id or not new_stage:
+            raise HTTPException(400, 'lead_id and stage are required')
+        result = await move_lead_stage(lead_id, {'stage': new_stage})
+        if audit_logger:
+            await audit_logger.log('bot_stage_move', user_email=f"api:{key_doc.get('name','')}",
+                                   resource_type='lead', resource_id=lead_id,
+                                   details={'new_stage': new_stage})
+        return result
+    elif action == 'add_note':
+        lead_id = data.get('lead_id')
+        content = data.get('content', '')
+        if not lead_id or not content:
+            raise HTTPException(400, 'lead_id and content are required')
+        result = await add_touchpoint(lead_id, {
+            'type': 'note', 'content': content, 'direction': 'system'
+        })
+        return result
+    elif action == 'draft_reply':
+        result = await draft_reply(data)
+        return result
+    elif action == 'enrich':
+        lead_id = data.get('lead_id')
+        if not lead_id:
+            raise HTTPException(400, 'lead_id is required')
+        lead = await app.db.leads.find_one({'_id': ObjectId(lead_id)})
+        if not lead:
+            raise HTTPException(404, 'Lead not found')
+        result = await enrichment_service.enrich_lead(
+            name=f"{lead.get('first_name','')} {lead.get('last_name','')}",
+            email=lead.get('email', ''),
+            lead_id=lead_id
+        )
+        return {'enrichment': result}
+    else:
+        raise HTTPException(400, f'Unknown action: {action}. Supported: move_stage, add_note, draft_reply, enrich')
+
+
+@app.get('/api/bot/rate-limit')
+async def bot_rate_limit_status(api_key: str = Query(...)):
+    """Bot API: Check rate limit status"""
+    await validate_bot_key(api_key, 'read')
+    usage = bot_rate_limiter.get_usage(api_key)
+    return {'rate_limit': usage}
+
+
+# ==================== API KEY USAGE ====================
+
+@app.get('/api/api-keys/{key_id}/usage')
+async def get_api_key_usage(key_id: str):
+    """Get API key usage stats"""
+    key_doc = await app.db.api_keys.find_one({'_id': ObjectId(key_id)})
+    if not key_doc:
+        raise HTTPException(404, 'API key not found')
+    
+    # Get recent bot API audit logs for this key
+    key_name = key_doc.get('name', '')
+    logs = await app.db.audit_logs.find(
+        {'user_email': f"api_key:{key_name}"}
+    ).sort('timestamp', -1).to_list(50)
+    
+    return {
+        'key': serialize_doc(key_doc),
+        'recent_requests': serialize_doc(logs),
+        'total_requests': key_doc.get('total_requests', 0),
+        'last_used': key_doc.get('last_used', None)
+    }
+
+
 # ==================== WEBSOCKET ====================
 
 @app.websocket('/api/ws/{user_id}')
@@ -1370,7 +1638,6 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
     try:
         while True:
             data = await websocket.receive_text()
-            # Handle incoming messages if needed
     except WebSocketDisconnect:
         manager.disconnect(websocket, user_id)
 
