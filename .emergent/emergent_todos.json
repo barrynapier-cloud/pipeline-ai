@@ -1,38 +1,38 @@
 [
   {
     "content": "Visual Overhaul: Update CSS design tokens (hot pink + cyan palette)",
-    "status": "in_progress"
+    "status": "completed"
   },
   {
     "content": "Visual Overhaul: Build animated particle/grid background component",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Visual Overhaul: Animated gradient borders + glass card upgrades",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Visual Overhaul: Rename to HyperLead across all components",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Visual Overhaul: Login page redesign with particles + new branding",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Visual Overhaul: Page transitions + card micro-animations (Framer Motion)",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Visual Overhaul: AI typing/scan effects on responses",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Visual Overhaul: Dashboard + Lead Detail + all pages visual polish",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Visual Overhaul: End to End Testing",
-    "status": "pending"
+    "status": "in_progress"
   }
 ]
