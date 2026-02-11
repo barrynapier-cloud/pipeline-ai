@@ -267,14 +267,14 @@ export default function Dashboard() {
             data-testid="ai-analyze-email-button"
             onClick={() => setAnalyzeOpen(true)}
             variant="outline"
-            className="border-cyan-400/30 text-cyan-400 hover:bg-cyan-400/10 h-9"
+            className="border-pink-500/30 text-pink-400 hover:bg-pink-500/10 h-9"
           >
             <Sparkles className="w-4 h-4 mr-2" /> AI Analyze Email
           </Button>
           <Button
             data-testid="kanban-add-lead-button"
             onClick={() => { setAddLeadStage('new_inquiry'); setAddLeadOpen(true); }}
-            className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300 h-9"
+            className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90 h-9 shadow-[0_0_15px_rgba(0,240,255,0.15)]"
           >
             <Plus className="w-4 h-4 mr-2" /> Add Lead
           </Button>
