@@ -74,7 +74,7 @@ export default function Templates() {
         </div>
         <Button
           onClick={() => { setEditTemplate(null); setForm({ name: '', type: 'email', subject: '', body: '', category: 'general' }); setEditOpen(true); }}
-          className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300"
+          className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90"
         >
           <Plus className="w-4 h-4 mr-2" /> New Template
         </Button>
@@ -148,7 +148,7 @@ export default function Templates() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditOpen(false)} className="border-white/10 text-white/60">Cancel</Button>
-            <Button onClick={handleSave} className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300">Save</Button>
+            <Button onClick={handleSave} className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90">Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
