@@ -1,38 +1,38 @@
 [
   {
-    "content": "Phase 3: Install dependencies (google-auth, msal, twilio, httpx)",
-    "status": "completed"
+    "content": "Visual Overhaul: Update CSS design tokens (hot pink + cyan palette)",
+    "status": "in_progress"
   },
   {
-    "content": "Phase 3: Build OAuth service (Google + Microsoft) with configurable redirect URI",
-    "status": "completed"
+    "content": "Visual Overhaul: Build animated particle/grid background component",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: Build Email service (Gmail + Outlook fetch/send)",
-    "status": "completed"
+    "content": "Visual Overhaul: Animated gradient borders + glass card upgrades",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: Build Twilio SMS service",
-    "status": "completed"
+    "content": "Visual Overhaul: Rename to HyperLead across all components",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: Build Apollo/Clearbit enrichment adapters",
-    "status": "completed"
+    "content": "Visual Overhaul: Login page redesign with particles + new branding",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: Add all new endpoints to server.py",
-    "status": "completed"
+    "content": "Visual Overhaul: Page transitions + card micro-animations (Framer Motion)",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: Update Settings/Admin frontend with integration config UI",
-    "status": "completed"
+    "content": "Visual Overhaul: AI typing/scan effects on responses",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: Inbound email processing pipeline",
-    "status": "completed"
+    "content": "Visual Overhaul: Dashboard + Lead Detail + all pages visual polish",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: End to End Testing",
-    "status": "completed"
+    "content": "Visual Overhaul: End to End Testing",
+    "status": "pending"
   }
 ]

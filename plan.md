@@ -3,13 +3,16 @@
 ## Objectives
 - ✅ **Core AI flow proven end-to-end**: inbound franchise inquiry text → Claude analysis (structured JSON) + draft reply (voice-aware) → lead creation/update → pipeline stage selection → next actions suggested.
 - ✅ Deliver a **V1 AI-first, multi-brand Kanban CRM** (FastAPI + React + MongoDB) with production-quality dark-mode glassmorphism/cybertech UI.
-- ✅ Provide a secure **REST API surface** for external assistants (Claude desktop/web bot) to query CRM data and trigger actions.
-- 🔜 Implement **integration-ready + production-safe automation** frameworks:
-  - Gmail OAuth + inbox monitoring + label management
-  - Twilio SMS (automated + manual)
-  - Apollo.io + Clearbit enrichment adapters + scraping/AI fallback
-  - Outreach automation (stage-triggered sequences, rate limits, approval gates)
-- 🔜 Move toward a production-ready baseline for **security, permissions, auditability, reliability, and observability**.
+- ✅ Provide a **REST API surface** for external assistants (Claude desktop/web bot) to query CRM data and trigger actions.
+- ✅ Deliver **Phase 3 integration frameworks** with safe defaults + graceful degradation:
+  - ✅ Google OAuth (Gmail) with **configurable redirect URI** (default `http://localhost:49152`)
+  - ✅ Microsoft OAuth (Outlook) with configurable redirect URI
+  - ✅ Gmail fetch/send/labels/modify + Outlook fetch/send
+  - ✅ Twilio SMS send + test-connection + logging
+  - ✅ Apollo.io + Clearbit enrichment adapters + **AI fallback always available**
+  - ✅ Inbound email processing pipeline (fetch → AI analyze → create/update lead → touchpoint → notification)
+  - ✅ Integration configuration UI in Settings (secrets masked)
+- 🔜 Move toward production-ready baseline for **security, permissions, auditability, reliability, and observability** (Phase 4).
 
 ---
 
@@ -91,72 +94,109 @@
 
 ---
 
-### Phase 3 — Integrations + Automation (frameworks + safe execution) — 🔜 NEXT
+### Phase 3 — Integrations + Automation (frameworks + safe execution) — ✅ COMPLETE
 **Goal:** wire up external systems with feature flags + graceful degradation; keep automations safe by default.
 
-#### 3.1 Gmail OAuth framework (credentials plugged in later)
-1. Implement OAuth routes + token storage + refresh handling.
-2. Ensure scopes cover:
-   - Reading Gmail
-   - Sending Gmail
-   - Managing labels
-3. Label strategy (configurable):
-   - `CRM/Untriaged`
-   - `CRM/Processed`
-   - `CRM/NeedsReview`
-4. Start with polling for new messages; plan Gmail push (watch) as an optional upgrade.
-5. Add per-brand rules:
-   - Draft-only vs auto-send
-   - Which labels/filters map to which brand
+#### 3.1 OAuth frameworks (Google + Microsoft) with configurable redirect URI — ✅ COMPLETE
+1. ✅ Implemented OAuth routes + token storage + refresh handling.
+2. ✅ Supported both providers:
+   - Google OAuth (Gmail)
+   - Microsoft OAuth (Outlook)
+3. ✅ **Redirect URI correctness & configurability**
+   - Redirect URI is configurable via Settings UI and backend settings.
+   - Default redirect URI (when no base URL configured):
+     - `http://localhost:49152/api/oauth/google/callback`
+     - `http://localhost:49152/api/oauth/microsoft/callback`
+   - Documented in UI and API responses that redirect URI must **EXACTLY match** what’s registered in:
+     - Google Cloud Console (OAuth client “Authorized redirect URIs”)
+     - Azure Portal (App Registration “Redirect URIs”)
+4. ✅ Added OAuth status endpoint that reports connection state + effective redirect URIs.
 
-#### 3.2 Inbound email processing pipeline
-1. Fetch new emails → normalize content → run `/api/ai/analyze-email`.
-2. Lead upsert logic:
-   - Detect existing by email + brand
-   - Idempotency keys per message/thread
-3. Create touchpoint records for inbound email.
-4. Create draft response; optionally auto-send based on brand rules.
-5. Apply labels to prevent reprocessing.
+**Artifacts**
+- `/app/backend/oauth_service.py`
+- Endpoints:
+  - `GET /api/oauth/google/start`
+  - `GET /api/oauth/google/callback`
+  - `POST /api/oauth/google/disconnect`
+  - `GET /api/oauth/microsoft/start`
+  - `GET /api/oauth/microsoft/callback`
+  - `POST /api/oauth/microsoft/disconnect`
+  - `GET /api/oauth/status`
 
-#### 3.3 Twilio SMS framework
-1. Add Twilio settings storage:
-   - Account SID, Auth Token (secure), From number
-2. Endpoints:
-   - Send SMS (manual)
-   - Log SMS to touchpoints
-3. Stage-trigger rules:
-   - When lead enters stage X → queue SMS step Y
-4. Safety:
-   - Quiet hours
-   - Rate limiting
-   - Opt-out keywords + compliance logging
+#### 3.2 Email services (Gmail + Outlook) — ✅ COMPLETE
+1. ✅ Gmail service: fetch messages, send messages, list labels, modify labels.
+2. ✅ Outlook service (Microsoft Graph): fetch messages, send messages.
+3. ✅ Error handling for unconfigured / disconnected providers.
 
-#### 3.4 Data enrichment framework
-1. Provider adapters (keys added later):
-   - Apollo.io adapter (person/company search)
-   - Clearbit adapter (person/company enrichment)
-2. Fallback enrichment:
-   - Web scraping/search + Claude summarizer
-   - Strict source capture + provenance metadata
-3. Store enrichment snapshots with timestamps and provider/source attribution.
+**Artifacts**
+- `/app/backend/email_service.py`
+- Endpoints:
+  - `GET /api/email/fetch`
+  - `POST /api/email/send`
+  - `GET /api/email/labels`
 
-#### 3.5 Outreach automation v1
-1. Sequence runner job (initially manual trigger; later scheduled worker):
-   - Find due sequence steps
-   - Draft/send email and send SMS via provider
-   - Rate limits + retries + failure logging
-2. Human-in-the-loop gates:
-   - Require approval for first contact or high-risk stages
-   - Brand-level toggle: auto-send vs draft-only
+#### 3.3 Twilio SMS framework — ✅ COMPLETE
+1. ✅ Twilio settings storage: Account SID, Auth Token, From number.
+2. ✅ Endpoints:
+   - Manual SMS send
+   - Test connection
+   - SMS log retrieval
+3. ✅ SMS logging + touchpoint creation + lead last-touch update.
 
-**Phase 3 user stories**
-1. As an admin, I can connect Gmail via OAuth and see connection status.
-2. As a rep, inbound franchise emails automatically become leads in the correct brand pipeline.
-3. As a rep, I can send manual SMS and see it in the lead timeline.
-4. As a manager, I can enable stage-trigger sequences and see steps queued.
-5. As a rep, I can enrich a lead using Apollo/Clearbit or fallback with sources.
+**Artifacts**
+- `/app/backend/sms_service.py`
+- Endpoints:
+  - `POST /api/sms/send`
+  - `POST /api/sms/test-connection`
+  - `GET /api/sms/log`
 
-**End of Phase 3:** run E2E (Gmail ingest → AI analyze → lead upsert → draft/send → stage triggers → SMS + enrichment) and fix until stable.
+#### 3.4 Data enrichment framework (Apollo + Clearbit + AI fallback) — ✅ COMPLETE
+1. ✅ Provider adapters:
+   - Apollo.io enrichment adapter
+   - Clearbit enrichment adapter
+2. ✅ AI fallback enrichment always available when paid providers are not configured.
+3. ✅ Enrichment snapshots stored for provenance.
+4. ✅ Updated `/api/ai/enrich-lead` to use provider-aware enrichment (Apollo/Clearbit) before AI fallback.
+
+**Artifacts**
+- `/app/backend/enrichment_service.py`
+- Endpoints:
+  - `POST /api/enrich/lead`
+  - `POST /api/ai/enrich-lead` (now provider-aware)
+
+#### 3.5 Inbound email processing pipeline — ✅ COMPLETE (Framework v1)
+1. ✅ Fetch unread emails (Google or Microsoft) → normalize content.
+2. ✅ Run AI analysis → create or update lead.
+3. ✅ Create inbound email touchpoint.
+4. ✅ Create notification for newly created leads.
+5. ✅ Safe behavior by default when providers are not connected.
+
+**Artifacts / Endpoints**
+- `POST /api/email/process-inbox`
+
+#### 3.6 Integration configuration UI + secrets masking — ✅ COMPLETE
+1. ✅ Settings page updated with **Integrations / Voice Training / Profile** tabs.
+2. ✅ Users can configure:
+   - OAuth Redirect Base URL (to control redirect URIs)
+   - Google OAuth credentials (client ID/secret)
+   - Microsoft OAuth credentials (client ID/secret/tenant)
+   - Twilio credentials
+   - Apollo/Clearbit API keys
+3. ✅ Secrets are masked in API responses (`***configured***`) and not leaked to frontend.
+4. ✅ Lead detail page includes new **Send** tab with:
+   - Email form
+   - SMS form
+   - Proper disable states and guidance when integrations are unconfigured.
+
+**Artifacts**
+- `/app/frontend/src/pages/Settings.jsx`
+- `/app/frontend/src/pages/LeadDetail.jsx`
+- Test report: `/app/test_reports/iteration_2.json`
+
+**Phase 3 testing status**
+- ✅ 47/47 backend tests passed
+- ✅ Frontend integration UI tested and validated
+- ✅ Graceful unconfigured states validated for OAuth/Twilio/Email
 
 ---
 
@@ -175,8 +215,8 @@
    - Automation executions
    - Data enrichment pulls
 
-#### 4.2 Claude Bot REST API (external assistant integration)
-1. Formalize and document bot endpoints (already scaffolded in V1):
+#### 4.2 Claude Bot REST API hardening (external assistant integration)
+1. Formalize and document bot endpoints (already scaffolded):
    - search leads
    - pipeline status
    - move stage
@@ -187,14 +227,22 @@
    - per-key permissions (read-only vs write)
    - expiration/rotation
    - request logging + throttling
+3. Add bot-safe action policy:
+   - require confirmations for send actions
+   - per-brand restrictions
 
-#### 4.3 Reporting/analytics expansion
+#### 4.3 Outreach automation productionization
+1. Sequence runner as background jobs (scheduler/worker) rather than manual triggers.
+2. Rate limits, retries, and human approval gates.
+3. Quiet hours and compliance features for SMS.
+
+#### 4.4 Reporting/analytics expansion
 1. Pipeline velocity + stage conversion rates by brand.
 2. Touches per lead + time-to-first-response.
 3. Rep/team performance dashboards.
-4. Sequence performance: open/click/reply rates (once Gmail send tracking is wired).
+4. Sequence performance metrics (open/click/reply) once email tracking is wired.
 
-#### 4.4 Production hardening
+#### 4.5 Production hardening
 1. Background job runner (scheduler/worker): retries, backoff, DLQ pattern.
 2. Observability:
    - structured logs
@@ -204,6 +252,8 @@
    - sending limits
    - sandbox mode
    - per-brand automation toggles
+4. Secrets management:
+   - move provider secrets to encrypted store / vault pattern (future)
 
 **Phase 4 user stories**
 1. As an admin, I can invite teammates and assign brand-level access.
@@ -217,25 +267,26 @@
 ---
 
 ## Next Actions (Updated)
-1. **Phase 3 kickoff**: confirm Gmail polling vs push preference (default: polling first).
-2. Add placeholder UI in Admin/Settings for:
-   - Gmail OAuth connect button
-   - Twilio settings inputs
-   - Apollo/Clearbit API key inputs
-3. Define initial per-brand automation policies:
-   - draft-only vs auto-send
-   - stage-trigger mapping to sequences
-4. Provide (anonymized) sample inbound emails + 5–10 writing samples to refine “voice matching” prompts in production.
-5. Decide on compliance defaults for SMS:
-   - opt-out handling
+1. Phase 4 kickoff: decide RBAC scope (brand-level vs pipeline-level permissions) and roles.
+2. Add audit log UI (Admin) + export.
+3. Harden bot API keys:
+   - scoped permissions
+   - rotation
+   - throttling
+4. Add background worker for sequence execution + inbox processing schedules.
+5. Add SMS compliance defaults:
+   - opt-out keywords and suppression list
    - quiet hours
    - sending limits
+6. Improve Gmail processing:
+   - Gmail label creation + apply processed labels
+   - Idempotency per Gmail message/thread ID
 
 ---
 
 ## Success Criteria (Updated)
 - ✅ Phase 1: Claude POC consistently returns valid structured JSON + high-quality drafts.
 - ✅ Phase 2: V1 app supports multi-brand Kanban, lead detail timeline, AI assistant, notifications, templates/sequences, reports, admin center, and bot API keys; **100% test pass rate achieved**.
-- 🔜 Phase 3: Gmail OAuth + Twilio + Apollo/Clearbit frameworks implemented with feature flags, graceful failures, and safe defaults.
+- ✅ Phase 3: OAuth (Google+Microsoft) + Twilio + Apollo/Clearbit frameworks implemented with feature flags, secrets masking, graceful failures, and safe defaults; **100% test pass rate achieved (47/47)**.
 - 🔜 Phase 4: RBAC + audit logs + scoped bot API keys + advanced analytics + production job runner.
 - End-to-end flows pass reliably: inbound → analyze → upsert → draft/send → stage triggers → SMS/enrichment → reporting without duplicates or silent failures.
