@@ -1654,6 +1654,39 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
         manager.disconnect(websocket, user_id)
 
 
+# ==================== AUTOMATION ====================
+
+@app.get('/api/automation/status')
+async def get_automation_status(current_user: dict = Depends(require_auth)):
+    """Get background automation status"""
+    status = await automation_service.get_status()
+    return {'automation': status}
+
+
+@app.post('/api/automation/trigger-inbox')
+async def trigger_inbox_processing(current_user: dict = Depends(require_manager)):
+    """Manually trigger inbox processing"""
+    try:
+        await automation_service._process_inbox()
+        if audit_logger:
+            await audit_logger.log('manual_inbox_process', user_email=current_user.get('email', ''))
+        return {'success': True, 'message': 'Inbox processing triggered'}
+    except Exception as e:
+        return {'success': False, 'message': str(e)}
+
+
+@app.post('/api/automation/trigger-sequences')
+async def trigger_sequence_runner(current_user: dict = Depends(require_manager)):
+    """Manually trigger sequence runner"""
+    try:
+        await automation_service._run_due_sequences()
+        if audit_logger:
+            await audit_logger.log('manual_sequence_run', user_email=current_user.get('email', ''))
+        return {'success': True, 'message': 'Sequence runner triggered'}
+    except Exception as e:
+        return {'success': False, 'message': str(e)}
+
+
 # ==================== HEALTH ====================
 
 @app.get('/api/health')
