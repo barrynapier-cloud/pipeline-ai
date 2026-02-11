@@ -1398,7 +1398,7 @@ async def get_audit_logs(
 
 
 @app.get('/api/audit/stats')
-async def get_audit_stats(days: int = Query(30)):
+async def get_audit_stats(days: int = Query(30), current_user: dict = Depends(require_manager)):
     """Get audit log statistics"""
     stats = await audit_logger.get_stats(days=days)
     return {'stats': stats}
