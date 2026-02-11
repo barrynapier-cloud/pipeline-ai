@@ -27,34 +27,37 @@ export default function Admin() {
   const [showKeys, setShowKeys] = useState({});
 
   const fetchUsers = useCallback(async () => {
-    const res = await fetch(`${API}/api/admin/users`);
-    const data = await res.json();
-    setUsers(data.users || []);
-  }, [API]);
+    try {
+      const res = await fetch(`${API}/api/admin/users`, { headers: getAuthHeaders() });
+      if (res.ok) { const data = await res.json(); setUsers(data.users || []); }
+    } catch (e) { console.error(e); }
+  }, [API, getAuthHeaders]);
 
   const fetchApiKeys = useCallback(async () => {
-    const res = await fetch(`${API}/api/api-keys`);
-    const data = await res.json();
-    setApiKeys(data.api_keys || []);
-  }, [API]);
+    try {
+      const res = await fetch(`${API}/api/api-keys`, { headers: getAuthHeaders() });
+      if (res.ok) { const data = await res.json(); setApiKeys(data.api_keys || []); }
+    } catch (e) { console.error(e); }
+  }, [API, getAuthHeaders]);
 
   const fetchAuditLogs = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (auditFilter.action) params.set('action', auditFilter.action);
-    if (auditFilter.severity) params.set('severity', auditFilter.severity);
-    params.set('days', auditFilter.days);
-    params.set('limit', 100);
-    const res = await fetch(`${API}/api/audit/logs?${params}`);
-    const data = await res.json();
-    setAuditLogs(data.logs || []);
-    setAuditTotal(data.total || 0);
-  }, [API, auditFilter]);
+    try {
+      const params = new URLSearchParams();
+      if (auditFilter.action) params.set('action', auditFilter.action);
+      if (auditFilter.severity) params.set('severity', auditFilter.severity);
+      params.set('days', auditFilter.days);
+      params.set('limit', 100);
+      const res = await fetch(`${API}/api/audit/logs?${params}`, { headers: getAuthHeaders() });
+      if (res.ok) { const data = await res.json(); setAuditLogs(data.logs || []); setAuditTotal(data.total || 0); }
+    } catch (e) { console.error(e); }
+  }, [API, auditFilter, getAuthHeaders]);
 
   const fetchAuditStats = useCallback(async () => {
-    const res = await fetch(`${API}/api/audit/stats?days=30`);
-    const data = await res.json();
-    setAuditStats(data.stats);
-  }, [API]);
+    try {
+      const res = await fetch(`${API}/api/audit/stats?days=30`, { headers: getAuthHeaders() });
+      if (res.ok) { const data = await res.json(); setAuditStats(data.stats); }
+    } catch (e) { console.error(e); }
+  }, [API, getAuthHeaders]);
 
   useEffect(() => { fetchUsers(); fetchApiKeys(); fetchAuditLogs(); fetchAuditStats(); }, [fetchUsers, fetchApiKeys, fetchAuditLogs, fetchAuditStats]);
 
