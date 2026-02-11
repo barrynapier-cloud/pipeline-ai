@@ -15,6 +15,7 @@ import Admin from './pages/Admin';
 import Settings from './pages/Settings';
 import LoginPage from './pages/LoginPage';
 import { Toaster } from './components/ui/sonner';
+import { Zap } from 'lucide-react';
 
 const API = process.env.REACT_APP_BACKEND_URL;
 
