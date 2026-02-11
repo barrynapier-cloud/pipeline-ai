@@ -803,77 +803,6 @@ async def add_writing_sample(data: dict = Body(...)):
     return {'sample': serialize_doc(sample)}
 
 
-# ==================== BOT API ====================
-
-@app.get('/api/bot/leads')
-async def bot_get_leads(
-    api_key: str = Query(...),
-    brand_id: str = Query(None),
-    stage: str = Query(None),
-    limit: int = Query(20)
-):
-    # Validate API key
-    key_doc = await app.db.api_keys.find_one({'key': api_key, 'active': True})
-    if not key_doc:
-        raise HTTPException(401, 'Invalid API key')
-    
-    query = {}
-    if brand_id:
-        query['brand_id'] = brand_id
-    if stage:
-        query['stage'] = stage
-    
-    leads = await app.db.leads.find(query).sort('updated_at', -1).to_list(limit)
-    return {'leads': serialize_doc(leads)}
-
-
-@app.get('/api/bot/pipeline-status')
-async def bot_pipeline_status(api_key: str = Query(...), brand_id: str = Query(None)):
-    key_doc = await app.db.api_keys.find_one({'key': api_key, 'active': True})
-    if not key_doc:
-        raise HTTPException(401, 'Invalid API key')
-    
-    query = {}
-    if brand_id:
-        query['brand_id'] = brand_id
-    
-    leads = await app.db.leads.find(query).to_list(1000)
-    stage_counts = {}
-    for lead in leads:
-        stage = lead.get('stage', 'unknown')
-        stage_counts[stage] = stage_counts.get(stage, 0) + 1
-    
-    return {'pipeline_status': stage_counts, 'total_leads': len(leads)}
-
-
-@app.post('/api/bot/actions')
-async def bot_perform_action(api_key: str = Query(...), data: dict = Body(...)):
-    key_doc = await app.db.api_keys.find_one({'key': api_key, 'active': True})
-    if not key_doc:
-        raise HTTPException(401, 'Invalid API key')
-    
-    action = data.get('action')
-    
-    if action == 'move_stage':
-        lead_id = data.get('lead_id')
-        new_stage = data.get('stage')
-        result = await move_lead_stage(lead_id, {'stage': new_stage})
-        return result
-    elif action == 'add_note':
-        lead_id = data.get('lead_id')
-        result = await add_touchpoint(lead_id, {
-            'type': 'note',
-            'content': data.get('content', ''),
-            'direction': 'system'
-        })
-        return result
-    elif action == 'draft_reply':
-        result = await draft_reply(data)
-        return result
-    else:
-        raise HTTPException(400, f'Unknown action: {action}')
-
-
 # ==================== API KEYS ====================
 
 @app.get('/api/api-keys')
@@ -884,12 +813,14 @@ async def get_api_keys():
 
 @app.post('/api/api-keys')
 async def create_api_key(data: dict = Body(...)):
-    key = f"fcrm_{uuid.uuid4().hex[:24]}"
+    key = f"hl_{uuid.uuid4().hex[:24]}"
     api_key = {
         'name': data.get('name', 'API Key'),
         'key': key,
         'permissions': data.get('permissions', ['read', 'write']),
         'active': True,
+        'total_requests': 0,
+        'last_used': None,
         'created_at': datetime.utcnow()
     }
     result = await app.db.api_keys.insert_one(api_key)
