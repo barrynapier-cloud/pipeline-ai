@@ -15,6 +15,7 @@ class FranchiseCRMTester:
         self.lead_id = None
         self.template_id = None
         self.sequence_id = None
+        self.api_key = None
         self.tests_run = 0
         self.tests_passed = 0
 
