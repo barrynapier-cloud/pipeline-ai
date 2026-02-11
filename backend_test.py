@@ -392,7 +392,7 @@ class FranchiseCRMTester:
         return success
 
     def test_api_keys(self):
-        """Test API keys management"""
+        """Test API keys management with Phase 4 enhancements"""
         self.run_test("Get API Keys", "GET", "api-keys", 200)
         
         # Create API key
@@ -409,7 +409,14 @@ class FranchiseCRMTester:
         )
         if success and 'api_key' in response:
             key_id = response['api_key']['id']
+            self.api_key = response['api_key']['key']
             print(f"   Created API key ID: {key_id}")
+            print(f"   API key starts with: {self.api_key[:8]}...")
+            # Verify it has hl_ prefix
+            if self.api_key.startswith('hl_'):
+                print("   ✅ API key has correct 'hl_' prefix")
+            else:
+                print("   ❌ API key missing 'hl_' prefix")
         return success
 
     def test_notifications(self):
