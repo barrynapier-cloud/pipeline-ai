@@ -81,7 +81,7 @@ export default function Admin() {
   const handleCreateApiKey = async () => {
     try {
       const res = await fetch(`${API}/api/api-keys`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: getAuthHeaders(),
         body: JSON.stringify(keyForm)
       });
       const data = await res.json();
