@@ -935,7 +935,7 @@ async def get_integration_settings(current_user: dict = Depends(require_auth)):
 
 
 @app.put('/api/settings/integrations')
-async def update_integration_settings(data: dict = Body(...)):
+async def update_integration_settings(data: dict = Body(...), current_user: dict = Depends(require_admin)):
     # Build update carefully to not wipe existing secrets
     update = {}
     
