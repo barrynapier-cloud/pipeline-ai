@@ -26,7 +26,50 @@ function LeadCard({ lead, onClick }) {
       whileHover={{ y: -3, transition: { duration: 0.2 } }}
       className="glass rounded-xl p-4 cursor-pointer relative group gradient-border card-lift scanlines"
     >
-      <div className="flex items-start justify-between mb-2\">\n        <h4 className=\"text-sm font-semibold text-white/90 glitch-text\">\n          {lead.first_name} {lead.last_name}\n        </h4>\n        <span className={`text-xs font-mono font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-black/30 ${scoreColor} ${scoreGlow}`}>{lead.score}</span>\n      </div>\n      \n      {lead.company && (\n        <p className=\"text-[11px] text-white/40 mb-2\">{lead.company}</p>\n      )}\n\n      <div className=\"space-y-1\">\n        {lead.email && (\n          <div className=\"flex items-center gap-1.5\">\n            <Mail className=\"w-3 h-3 text-white/20\" />\n            <span className=\"text-[11px] text-white/40 truncate\">{lead.email}</span>\n          </div>\n        )}\n        {lead.location && (\n          <div className=\"flex items-center gap-1.5\">\n            <MapPin className=\"w-3 h-3 text-white/20\" />\n            <span className=\"text-[11px] text-white/40 truncate\">{lead.location}</span>\n          </div>\n        )}\n      </div>\n\n      {lead.tags?.length > 0 && (\n        <div className=\"flex flex-wrap gap-1 mt-2.5\">\n          {lead.tags.slice(0, 3).map(tag => (\n            <span key={tag} className=\"text-[9px] py-0.5 px-1.5 rounded-full bg-white/5 text-white/35 border border-white/8\">\n              {tag}\n            </span>\n          ))}\n        </div>\n      )}\n\n      {lead.last_touchpoint && (\n        <p className=\"text-[9px] text-white/20 mt-2 font-mono tabular-nums\">\n          Last touch: {new Date(lead.last_touchpoint).toLocaleDateString()}\n        </p>\n      )}\n    </motion.div>\n  );\n}
+      <div className="flex items-start justify-between mb-2">
+        <h4 className="text-sm font-semibold text-white/90 glitch-text">
+          {lead.first_name} {lead.last_name}
+        </h4>
+        <span className={`text-xs font-mono font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-black/30 ${scoreColor} ${scoreGlow}`}>{lead.score}</span>
+      </div>
+      
+      {lead.company && (
+        <p className="text-[11px] text-white/40 mb-2">{lead.company}</p>
+      )}
+
+      <div className="space-y-1">
+        {lead.email && (
+          <div className="flex items-center gap-1.5">
+            <Mail className="w-3 h-3 text-white/20" />
+            <span className="text-[11px] text-white/40 truncate">{lead.email}</span>
+          </div>
+        )}
+        {lead.location && (
+          <div className="flex items-center gap-1.5">
+            <MapPin className="w-3 h-3 text-white/20" />
+            <span className="text-[11px] text-white/40 truncate">{lead.location}</span>
+          </div>
+        )}
+      </div>
+
+      {lead.tags?.length > 0 && (
+        <div className="flex flex-wrap gap-1 mt-2.5">
+          {lead.tags.slice(0, 3).map(tag => (
+            <span key={tag} className="text-[9px] py-0.5 px-1.5 rounded-full bg-white/5 text-white/35 border border-white/8">
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {lead.last_touchpoint && (
+        <p className="text-[9px] text-white/20 mt-2 font-mono tabular-nums">
+          Last touch: {new Date(lead.last_touchpoint).toLocaleDateString()}
+        </p>
+      )}
+    </motion.div>
+  );
+}
 
 function KanbanColumn({ stageId, stage, leads, onAddLead, onLeadClick }) {
   return (
