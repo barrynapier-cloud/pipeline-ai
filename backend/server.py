@@ -910,7 +910,7 @@ async def delete_api_key(key_id: str):
 # ==================== INTEGRATION SETTINGS ====================
 
 @app.get('/api/settings/integrations')
-async def get_integration_settings():
+async def get_integration_settings(current_user: dict = Depends(require_auth)):
     settings = await oauth_service.get_settings()
     # Don't expose secrets to frontend
     safe_settings = serialize_doc(settings)
