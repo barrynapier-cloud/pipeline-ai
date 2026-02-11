@@ -6,28 +6,28 @@
 
 @layer base {
   :root {
-    --background: 220 28% 5%;
+    --background: 220 28% 4%;
     --foreground: 210 40% 98%;
-    --card: 220 28% 7%;
+    --card: 220 28% 6%;
     --card-foreground: 210 40% 98%;
-    --popover: 220 28% 6%;
+    --popover: 220 28% 5%;
     --popover-foreground: 210 40% 98%;
     --primary: 188 92% 52%;
     --primary-foreground: 222 47% 8%;
-    --secondary: 220 18% 14%;
+    --secondary: 220 18% 12%;
     --secondary-foreground: 210 40% 98%;
-    --muted: 220 18% 14%;
-    --muted-foreground: 215 20% 72%;
-    --accent: 206 92% 56%;
-    --accent-foreground: 222 47% 8%;
+    --muted: 220 18% 12%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 330 100% 50%;
+    --accent-foreground: 210 40% 98%;
     --destructive: 0 74% 52%;
     --destructive-foreground: 210 40% 98%;
-    --border: 220 18% 18%;
-    --input: 220 18% 18%;
+    --border: 220 18% 14%;
+    --input: 220 18% 14%;
     --ring: 188 92% 52%;
     --radius: 0.75rem;
     --chart-1: 188 92% 52%;
-    --chart-2: 206 92% 56%;
+    --chart-2: 330 100% 50%;
     --chart-3: 266 92% 70%;
     --chart-4: 160 84% 44%;
     --chart-5: 44 92% 60%;
@@ -50,18 +50,17 @@
   }
 }
 
-/* Custom scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.08);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.15);
 }
