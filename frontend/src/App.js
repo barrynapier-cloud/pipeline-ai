@@ -24,27 +24,53 @@ export function useApp() {
   return useContext(AppContext);
 }
 
+const pageVariants = {
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 }
+};
+const pageTransition = { duration: 0.25, ease: [0.16, 1, 0.3, 1] };
+
+function AnimatedPage({ children }) {
+  return (
+    <motion.div
+      variants={pageVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      transition={pageTransition}
+      className="h-full"
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 function AppLayout() {
   const { user, brands, activeBrand, setActiveBrand, notifications, sidebarCollapsed, setSidebarCollapsed } = useApp();
   const location = useLocation();
 
   return (
-    <div className="app-bg bg-noise flex min-h-screen" data-testid="app-layout">
+    <div className="app-bg flex min-h-screen" data-testid="app-layout">
+      <ParticleGrid />
+      <div className="bg-noise" />
       <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} />
-      <div className={`flex-1 flex flex-col transition-[margin] duration-300 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-[260px]'}`}>
+      <div className={`flex-1 flex flex-col transition-[margin] duration-300 relative z-10 ${sidebarCollapsed ? 'ml-[72px]' : 'ml-[260px]'}`}>
         <Topbar />
-        <main className="flex-1 p-6 relative z-10 overflow-auto">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/leads/:leadId" element={<LeadDetail />} />
-            <Route path="/brands" element={<Brands />} />
-            <Route path="/templates" element={<Templates />} />
-            <Route path="/sequences" element={<Sequences />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/admin" element={<Admin />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="/" />} />
-          </Routes>
+        <main className="flex-1 p-6 overflow-auto">
+          <AnimatePresence mode="wait">
+            <Routes location={location} key={location.pathname}>
+              <Route path="/" element={<AnimatedPage><Dashboard /></AnimatedPage>} />
+              <Route path="/leads/:leadId" element={<AnimatedPage><LeadDetail /></AnimatedPage>} />
+              <Route path="/brands" element={<AnimatedPage><Brands /></AnimatedPage>} />
+              <Route path="/templates" element={<AnimatedPage><Templates /></AnimatedPage>} />
+              <Route path="/sequences" element={<AnimatedPage><Sequences /></AnimatedPage>} />
+              <Route path="/reports" element={<AnimatedPage><Reports /></AnimatedPage>} />
+              <Route path="/admin" element={<AnimatedPage><Admin /></AnimatedPage>} />
+              <Route path="/settings" element={<AnimatedPage><Settings /></AnimatedPage>} />
+              <Route path="*" element={<Navigate to="/" />} />
+            </Routes>
+          </AnimatePresence>
         </main>
       </div>
       <Toaster position="bottom-right" theme="dark" richColors />
