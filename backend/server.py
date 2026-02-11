@@ -1445,7 +1445,7 @@ async def bot_get_leads(
 
 
 @app.get('/api/bot/pipeline-status')
-async def bot_pipeline_status(api_key: str = Query(...), brand_id: str = Query(None)):
+async def bot_pipeline_status(api_key: str = Query(None), brand_id: str = Query(None)):
     """Bot API: Get pipeline overview"""
     await validate_bot_key(api_key, 'read')
     
