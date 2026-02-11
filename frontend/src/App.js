@@ -1,8 +1,10 @@
 import React, { useState, useEffect, createContext, useContext, useCallback } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import './App.css';
 import Sidebar from './components/layout/Sidebar';
 import Topbar from './components/layout/Topbar';
+import ParticleGrid from './components/ParticleGrid';
 import Dashboard from './pages/Dashboard';
 import LeadDetail from './pages/LeadDetail';
 import Brands from './pages/Brands';
