@@ -260,9 +260,6 @@ async def require_manager(request: Request) -> dict:
     return user
 
 
-from fastapi import Request
-
-
 # ==================== AUTH ENDPOINTS ====================
 
 @app.post('/api/auth/register')
