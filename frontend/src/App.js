@@ -187,10 +187,17 @@ function App() {
 
   if (loading) {
     return (
-      <div className="app-bg bg-noise flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="text-4xl font-bold text-cyan-400 glow-text-cyan mb-4 font-heading" style={{ fontFamily: 'Space Grotesk' }}>Franchise Flow</div>
-          <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto"></div>
+      <div className="app-bg flex items-center justify-center min-h-screen">
+        <ParticleGrid />
+        <div className="bg-noise" />
+        <div className="text-center relative z-10">
+          <div className="flex items-center justify-center gap-3 mb-5">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-400 to-pink-500 flex items-center justify-center shadow-[0_0_25px_rgba(0,240,255,0.3)]">
+              <Zap className="w-6 h-6 text-white" />
+            </div>
+            <span className="text-4xl font-bold neon-text" style={{ fontFamily: 'Space Grotesk' }}>HyperLead</span>
+          </div>
+          <div className="w-8 h-8 border-2 border-cyan-400 border-t-pink-500 rounded-full animate-spin mx-auto"></div>
         </div>
       </div>
     );
