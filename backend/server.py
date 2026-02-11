@@ -196,6 +196,20 @@ def create_token(data: dict):
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
+def extract_token(request) -> str:
+    """Extract token from Authorization header or query param"""
+    # 1. Check Authorization header (preferred)
+    auth_header = None
+    if hasattr(request, 'headers'):
+        auth_header = request.headers.get('authorization', '')
+    if auth_header and auth_header.startswith('Bearer '):
+        return auth_header[7:]
+    # 2. Fallback to query param
+    if hasattr(request, 'query_params'):
+        return request.query_params.get('token', None)
+    return None
+
+
 async def get_current_user(token: str = None):
     if not token:
         return None
@@ -211,6 +225,35 @@ async def get_current_user(token: str = None):
         return result
     except JWTError:
         return None
+
+
+async def require_auth(request: Request) -> dict:
+    """Dependency: require authenticated user, return user dict"""
+    token = extract_token(request)
+    user = await get_current_user(token)
+    if not user:
+        raise HTTPException(401, 'Authentication required')
+    return user
+
+
+async def require_admin(request: Request) -> dict:
+    """Dependency: require admin role"""
+    user = await require_auth(request)
+    if user.get('role') != 'admin':
+        raise HTTPException(403, 'Admin access required')
+    return user
+
+
+async def require_manager(request: Request) -> dict:
+    """Dependency: require manager or admin role"""
+    user = await require_auth(request)
+    level = ROLE_LEVELS.get(user.get('role', ''), 0)
+    if level < ROLE_LEVELS.get('manager', 2):
+        raise HTTPException(403, 'Manager access required')
+    return user
+
+
+from fastapi import Request
 
 
 # ==================== AUTH ENDPOINTS ====================
