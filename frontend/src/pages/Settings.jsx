@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 export default function Settings() {
-  const { API, user } = useApp();
+  const { API, user, getAuthHeaders } = useApp();
   const [searchParams] = useSearchParams();
   const [samples, setSamples] = useState([]);
   const [newSample, setNewSample] = useState('');
