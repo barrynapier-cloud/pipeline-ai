@@ -1,38 +1,30 @@
 [
   {
-    "content": "Visual Overhaul: Update CSS design tokens (hot pink + cyan palette)",
-    "status": "completed"
+    "content": "Phase 4: RBAC middleware + role enforcement on all endpoints",
+    "status": "in_progress"
   },
   {
-    "content": "Visual Overhaul: Build animated particle/grid background component",
-    "status": "completed"
+    "content": "Phase 4: Audit logging system (backend + frontend viewer)",
+    "status": "pending"
   },
   {
-    "content": "Visual Overhaul: Animated gradient borders + glass card upgrades",
-    "status": "completed"
+    "content": "Phase 4: Bot API hardening (rate limiting, scoped keys, request logging)",
+    "status": "pending"
   },
   {
-    "content": "Visual Overhaul: Rename to HyperLead across all components",
-    "status": "completed"
+    "content": "Phase 4: Advanced reporting endpoints (velocity, conversion, team perf)",
+    "status": "pending"
   },
   {
-    "content": "Visual Overhaul: Login page redesign with particles + new branding",
-    "status": "completed"
+    "content": "Phase 4: Frontend - Admin audit log viewer",
+    "status": "pending"
   },
   {
-    "content": "Visual Overhaul: Page transitions + card micro-animations (Framer Motion)",
-    "status": "completed"
+    "content": "Phase 4: Frontend - Advanced reports dashboard",
+    "status": "pending"
   },
   {
-    "content": "Visual Overhaul: AI typing/scan effects on responses",
-    "status": "completed"
-  },
-  {
-    "content": "Visual Overhaul: Dashboard + Lead Detail + all pages visual polish",
-    "status": "completed"
-  },
-  {
-    "content": "Visual Overhaul: End to End Testing",
-    "status": "completed"
+    "content": "Phase 4: End to End Testing",
+    "status": "pending"
   }
 ]
