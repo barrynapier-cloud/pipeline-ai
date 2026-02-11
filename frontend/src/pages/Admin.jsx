@@ -92,7 +92,7 @@ export default function Admin() {
 
   const handleDeleteKey = async (id) => {
     if (!window.confirm('Delete this API key?')) return;
-    await fetch(`${API}/api/api-keys/${id}`, { method: 'DELETE' });
+    await fetch(`${API}/api/api-keys/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
     toast.success('Key deleted'); fetchApiKeys();
   };
 
