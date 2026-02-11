@@ -1,30 +1,22 @@
 [
   {
-    "content": "Phase 4: RBAC middleware + role enforcement on all endpoints",
-    "status": "completed"
+    "content": "Production: Enforce RBAC middleware on all protected endpoints",
+    "status": "in_progress"
   },
   {
-    "content": "Phase 4: Audit logging system (backend + frontend viewer)",
-    "status": "completed"
+    "content": "Production: Bearer token auth + lock CORS + login rate limiting",
+    "status": "pending"
   },
   {
-    "content": "Phase 4: Bot API hardening (rate limiting, scoped keys, request logging)",
-    "status": "completed"
+    "content": "Production: Background inbox poller (auto Gmail fetch + AI process)",
+    "status": "pending"
   },
   {
-    "content": "Phase 4: Advanced reporting endpoints (velocity, conversion, team perf)",
-    "status": "completed"
+    "content": "Production: Automated sequence runner (stage-triggered steps)",
+    "status": "pending"
   },
   {
-    "content": "Phase 4: Frontend - Admin audit log viewer",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 4: Frontend - Advanced reports dashboard",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 4: End to End Testing",
-    "status": "completed"
+    "content": "Production: End to End Testing",
+    "status": "pending"
   }
 ]
