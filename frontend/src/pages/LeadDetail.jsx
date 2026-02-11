@@ -429,7 +429,7 @@ export default function LeadDetail() {
                           navigator.clipboard.writeText(draftText);
                           toast.success('Copied to clipboard!');
                         }}
-                        className="flex-1 bg-cyan-400/90 text-slate-950 hover:bg-cyan-300"
+                        className="flex-1 bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90"
                       >
                         <Copy className="w-4 h-4 mr-2" /> Copy Draft
                       </Button>
