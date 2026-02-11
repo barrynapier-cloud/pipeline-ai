@@ -13,7 +13,7 @@ import { motion } from 'framer-motion';
 import { Plus, Shield, Users, Key, Trash2, Copy, Eye, EyeOff, FileText, Activity, AlertTriangle, CheckCircle, Info } from 'lucide-react';
 
 export default function Admin() {
-  const { API } = useApp();
+  const { API, getAuthHeaders } = useApp();
   const [users, setUsers] = useState([]);
   const [apiKeys, setApiKeys] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
