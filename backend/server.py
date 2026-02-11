@@ -118,11 +118,13 @@ async def lifespan(app: FastAPI):
     await app.db.notifications.create_index([('user_id', 1), ('read', 1)])
     
     # Seed default admin if none exists
-    admin = await app.db.users.find_one({'role': 'admin'})
+    admin = await app.db.users.find_one({'email': 'barrynapier@gmail.com'})
     if not admin:
+        # Remove old default admin if it exists
+        await app.db.users.delete_many({'email': 'admin@franchise.com'})
         await app.db.users.insert_one({
-            'email': 'admin@franchise.com',
-            'name': 'Admin User',
+            'email': 'barrynapier@gmail.com',
+            'name': 'Barry Napier',
             'password_hash': pwd_context.hash('admin123'),
             'role': 'admin',
             'brands': [],
