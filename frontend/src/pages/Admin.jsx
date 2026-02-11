@@ -116,7 +116,7 @@ export default function Admin() {
 
         <TabsContent value="users">
           <div className="flex justify-end mb-4">
-            <Button onClick={() => setCreateUserOpen(true)} className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300">
+            <Button onClick={() => setCreateUserOpen(true)} className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90">
               <Plus className="w-4 h-4 mr-2" /> Add User
             </Button>
           </div>
@@ -161,7 +161,7 @@ export default function Admin() {
         <TabsContent value="api-keys">
           <div className="mb-4">
             <p className="text-sm text-white/50 mb-4">API keys for Claude Bot and external integrations. Use these to query CRM data programmatically.</p>
-            <Button onClick={() => setCreateKeyOpen(true)} className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300">
+            <Button onClick={() => setCreateKeyOpen(true)} className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90">
               <Plus className="w-4 h-4 mr-2" /> Generate Key
             </Button>
           </div>
@@ -247,7 +247,7 @@ export default function Admin() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateUserOpen(false)} className="border-white/10 text-white/60">Cancel</Button>
-            <Button onClick={handleCreateUser} className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300">Create</Button>
+            <Button onClick={handleCreateUser} className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90">Create</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -263,7 +263,7 @@ export default function Admin() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateKeyOpen(false)} className="border-white/10 text-white/60">Cancel</Button>
-            <Button onClick={handleCreateApiKey} className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300">Generate</Button>
+            <Button onClick={handleCreateApiKey} className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90">Generate</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
