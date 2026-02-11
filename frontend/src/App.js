@@ -152,11 +152,20 @@ function App() {
     localStorage.removeItem('crm_token');
   };
 
+  // Auth headers helper for Bearer token
+  const getAuthHeaders = useCallback(() => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    return headers;
+  }, [token]);
+
   useEffect(() => {
     const init = async () => {
       if (token) {
         try {
-          const res = await fetch(`${API}/api/auth/me?token=${token}`);
+          const res = await fetch(`${API}/api/auth/me`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
           if (res.ok) {
             const data = await res.json();
             setUser(data.user);
