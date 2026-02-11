@@ -303,8 +303,9 @@ async def login(data: dict = Body(...)):
 
 
 @app.get('/api/auth/me')
-async def get_me(token: str = Query(None)):
-    user = await get_current_user(token)
+async def get_me(request: Request, token: str = Query(None)):
+    t = extract_token(request) or token
+    user = await get_current_user(t)
     if not user:
         raise HTTPException(401, 'Not authenticated')
     return {'user': user}
