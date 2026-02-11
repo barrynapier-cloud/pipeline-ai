@@ -68,18 +68,19 @@ class FranchiseCRMTester:
         return self.run_test("Health Check", "GET", "health", 200)
 
     def test_auth_login(self):
-        """Test login with default credentials"""
+        """Test login with Phase 4 default admin credentials"""
         success, response = self.run_test(
             "Admin Login",
             "POST",
             "auth/login",
             200,
-            data={"email": "admin@franchise.com", "password": "admin123"}
+            data={"email": "barrynapier@gmail.com", "password": "admin123"}
         )
         if success and 'token' in response:
             self.token = response['token']
             self.user = response['user']
             print(f"   Token: {self.token[:20]}...")
+            print(f"   User role: {self.user.get('role', 'unknown')}")
             return True
         return False
 
