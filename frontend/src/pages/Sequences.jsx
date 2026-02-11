@@ -89,7 +89,7 @@ export default function Sequences() {
         </div>
         <Button
           onClick={() => { setEditSeq(null); setForm({ name: '', description: '', trigger_stage: '', steps: [], active: false }); setEditOpen(true); }}
-          className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300"
+          className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90"
         >
           <Plus className="w-4 h-4 mr-2" /> New Sequence
         </Button>
@@ -209,7 +209,7 @@ export default function Sequences() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditOpen(false)} className="border-white/10 text-white/60">Cancel</Button>
-            <Button onClick={handleSave} className="bg-cyan-400/90 text-slate-950 hover:bg-cyan-300">Save</Button>
+            <Button onClick={handleSave} className="bg-gradient-to-r from-cyan-400 to-pink-500 text-white hover:opacity-90">Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
