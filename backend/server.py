@@ -171,8 +171,14 @@ async def lifespan(app: FastAPI):
     await app.db.audit_logs.create_index('user_email')
     await app.db.audit_logs.create_index('action')
     await app.db.api_keys.create_index('key')
+    await app.db.sequence_executions.create_index([('lead_id', 1), ('sequence_id', 1)])
+    
+    # Start background automation
+    await automation_service.start()
     
     yield
+    # Stop automation on shutdown
+    await automation_service.stop()
     app.mongodb_client.close()
 
 
