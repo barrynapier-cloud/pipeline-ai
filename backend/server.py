@@ -51,6 +51,22 @@ sms_service = None
 enrichment_service = None
 audit_logger = None
 reporting_service = None
+automation_service = None
+
+# Login rate limiter (5 attempts per minute per email)
+from collections import defaultdict
+import time as _time
+_login_attempts = defaultdict(list)
+
+def check_login_rate(email: str) -> bool:
+    now = _time.time()
+    attempts = _login_attempts[email]
+    # Clean old entries
+    _login_attempts[email] = [t for t in attempts if now - t < 60]
+    if len(_login_attempts[email]) >= 5:
+        return False
+    _login_attempts[email].append(now)
+    return True
 
 # WebSocket connection manager
 class ConnectionManager:
