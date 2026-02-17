@@ -66,6 +66,9 @@ function AppLayout() {
             <Routes location={location} key={location.pathname}>
               <Route path="/" element={<AnimatedPage><Dashboard /></AnimatedPage>} />
               <Route path="/leads/:leadId" element={<AnimatedPage><LeadDetail /></AnimatedPage>} />
+              <Route path="/contacts" element={<AnimatedPage><Contacts /></AnimatedPage>} />
+              <Route path="/contacts/:contactId" element={<AnimatedPage><ContactDetail /></AnimatedPage>} />
+              <Route path="/campaigns" element={<AnimatedPage><Campaigns /></AnimatedPage>} />
               <Route path="/brands" element={<AnimatedPage><Brands /></AnimatedPage>} />
               <Route path="/templates" element={<AnimatedPage><Templates /></AnimatedPage>} />
               <Route path="/sequences" element={<AnimatedPage><Sequences /></AnimatedPage>} />
