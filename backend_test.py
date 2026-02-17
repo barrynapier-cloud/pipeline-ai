@@ -1077,6 +1077,13 @@ def main():
         tester.test_bot_api_rate_limit,
         tester.test_bot_api_actions,
         
+        # NEW: Contacts and Campaigns Tests
+        tester.test_contacts_list,
+        tester.test_contact_detail,
+        tester.test_campaigns_crud,
+        tester.test_campaigns_send,
+        tester.test_campaigns_one_off,
+        
         # Phase 3: OAuth Integration Tests
         tester.test_oauth_status,
         tester.test_oauth_google_start_unconfigured,
