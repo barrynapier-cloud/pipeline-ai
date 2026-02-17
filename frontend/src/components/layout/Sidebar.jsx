@@ -5,12 +5,15 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/
 import { Separator } from '../ui/separator';
 import {
   LayoutDashboard, Building2, Users, FileText, GitBranch,
-  BarChart3, Shield, Settings, ChevronLeft, ChevronRight, Zap
+  BarChart3, Shield, Settings, ChevronLeft, ChevronRight, Zap,
+  Contact, Send
 } from 'lucide-react';
 
 const navItems = [
   { path: '/', icon: LayoutDashboard, label: 'Pipeline', section: 'main' },
+  { path: '/contacts', icon: Contact, label: 'Contacts', section: 'main' },
   { path: '/brands', icon: Building2, label: 'Brands', section: 'main' },
+  { path: '/campaigns', icon: Send, label: 'Campaigns', section: 'content' },
   { path: '/templates', icon: FileText, label: 'Templates', section: 'content' },
   { path: '/sequences', icon: GitBranch, label: 'Sequences', section: 'content' },
   { path: '/reports', icon: BarChart3, label: 'Reports', section: 'analytics' },
