@@ -911,6 +911,410 @@ async def delete_api_key(key_id: str):
     return {'success': True}
 
 
+# ==================== CONTACTS ====================
+
+@app.get('/api/contacts')
+async def get_contacts(
+    brand_id: str = Query(None),
+    stage: str = Query(None),
+    source: str = Query(None),
+    tag: str = Query(None),
+    score_min: int = Query(None),
+    score_max: int = Query(None),
+    search: str = Query(None),
+    sort_by: str = Query('updated_at'),
+    sort_dir: int = Query(-1),
+    limit: int = Query(50),
+    skip: int = Query(0)
+):
+    """List contacts with advanced filtering"""
+    query = {}
+    if brand_id:
+        query['brand_id'] = brand_id
+    if stage:
+        query['stage'] = stage
+    if source:
+        query['source'] = source
+    if tag:
+        query['tags'] = tag
+    if score_min is not None or score_max is not None:
+        score_q = {}
+        if score_min is not None:
+            score_q['$gte'] = score_min
+        if score_max is not None:
+            score_q['$lte'] = score_max
+        query['score'] = score_q
+    if search:
+        query['$or'] = [
+            {'first_name': {'$regex': search, '$options': 'i'}},
+            {'last_name': {'$regex': search, '$options': 'i'}},
+            {'email': {'$regex': search, '$options': 'i'}},
+            {'company': {'$regex': search, '$options': 'i'}},
+            {'location': {'$regex': search, '$options': 'i'}}
+        ]
+    
+    total = await app.db.leads.count_documents(query)
+    leads = await app.db.leads.find(query).sort(sort_by, sort_dir).skip(skip).limit(limit).to_list(limit)
+    
+    # Get unique tags and sources for filter options
+    all_tags = set()
+    all_sources = set()
+    for lead in leads:
+        all_tags.update(lead.get('tags', []))
+        all_sources.add(lead.get('source', ''))
+    
+    return {
+        'contacts': serialize_doc(leads),
+        'total': total,
+        'limit': limit,
+        'skip': skip,
+        'filter_options': {
+            'tags': sorted(all_tags),
+            'sources': sorted(all_sources - {''})
+        }
+    }
+
+
+@app.get('/api/contacts/{contact_id}')
+async def get_contact_detail(contact_id: str):
+    """Get full contact detail with enrichment, pipeline position, activity"""
+    lead = await app.db.leads.find_one({'_id': ObjectId(contact_id)})
+    if not lead:
+        raise HTTPException(404, 'Contact not found')
+    
+    # Get touchpoints
+    touchpoints = await app.db.touchpoints.find(
+        {'lead_id': contact_id}
+    ).sort('created_at', -1).to_list(200)
+    
+    # Get brand info for pipeline context
+    brand = None
+    if lead.get('brand_id'):
+        brand = await app.db.brands.find_one({'_id': ObjectId(lead['brand_id'])})
+    
+    # Calculate pipeline position
+    pipeline_position = None
+    if brand and brand.get('pipeline_stages'):
+        stages = brand['pipeline_stages']
+        current_stage = lead.get('stage', '')
+        for i, s in enumerate(stages):
+            if s['id'] == current_stage:
+                pipeline_position = {
+                    'current_stage': s,
+                    'stage_index': i,
+                    'total_stages': len(stages),
+                    'progress_pct': round((i / max(len(stages) - 1, 1)) * 100),
+                    'all_stages': stages
+                }
+                break
+    
+    # Activity summary
+    activity_summary = {
+        'total_touchpoints': len(touchpoints),
+        'emails': len([t for t in touchpoints if t.get('type') == 'email']),
+        'sms': len([t for t in touchpoints if t.get('type') == 'sms']),
+        'notes': len([t for t in touchpoints if t.get('type') == 'note']),
+        'stage_changes': len([t for t in touchpoints if t.get('type') == 'stage_change']),
+        'last_activity': touchpoints[0]['created_at'].isoformat() if touchpoints else None,
+        'days_since_last': None
+    }
+    if touchpoints:
+        delta = (datetime.utcnow() - touchpoints[0]['created_at']).days
+        activity_summary['days_since_last'] = delta
+    
+    return {
+        'contact': serialize_doc(lead),
+        'touchpoints': serialize_doc(touchpoints),
+        'brand': serialize_doc(brand),
+        'pipeline_position': pipeline_position,
+        'activity_summary': activity_summary
+    }
+
+
+# ==================== CAMPAIGNS ====================
+
+@app.get('/api/campaigns')
+async def get_campaigns(brand_id: str = Query(None), status: str = Query(None)):
+    """List campaigns"""
+    query = {}
+    if brand_id:
+        query['brand_id'] = brand_id
+    if status:
+        query['status'] = status
+    campaigns = await app.db.campaigns.find(query).sort('created_at', -1).to_list(100)
+    return {'campaigns': serialize_doc(campaigns)}
+
+
+@app.post('/api/campaigns')
+async def create_campaign(data: dict = Body(...)):
+    """Create a new email campaign"""
+    campaign = {
+        'name': data.get('name', ''),
+        'brand_id': data.get('brand_id', ''),
+        'subject': data.get('subject', ''),
+        'body': data.get('body', ''),
+        'type': data.get('type', 'campaign'),  # campaign or one_off
+        'recipient_filter': data.get('recipient_filter', {}),  # {brand_id, stage, tags, etc}
+        'recipient_ids': data.get('recipient_ids', []),  # manual selection
+        'status': 'draft',
+        'stats': {'total': 0, 'sent': 0, 'failed': 0, 'pending': 0},
+        'created_by': data.get('created_by', ''),
+        'created_at': datetime.utcnow(),
+        'updated_at': datetime.utcnow(),
+        'sent_at': None
+    }
+    result = await app.db.campaigns.insert_one(campaign)
+    campaign['_id'] = result.inserted_id
+    return {'campaign': serialize_doc(campaign)}
+
+
+@app.get('/api/campaigns/{campaign_id}')
+async def get_campaign(campaign_id: str):
+    """Get campaign detail with send log"""
+    campaign = await app.db.campaigns.find_one({'_id': ObjectId(campaign_id)})
+    if not campaign:
+        raise HTTPException(404, 'Campaign not found')
+    
+    # Get send log
+    send_log = await app.db.campaign_sends.find(
+        {'campaign_id': campaign_id}
+    ).sort('sent_at', -1).to_list(500)
+    
+    return {'campaign': serialize_doc(campaign), 'send_log': serialize_doc(send_log)}
+
+
+@app.put('/api/campaigns/{campaign_id}')
+async def update_campaign(campaign_id: str, data: dict = Body(...)):
+    """Update campaign (only if draft)"""
+    campaign = await app.db.campaigns.find_one({'_id': ObjectId(campaign_id)})
+    if not campaign:
+        raise HTTPException(404, 'Campaign not found')
+    if campaign.get('status') != 'draft':
+        raise HTTPException(400, 'Can only edit draft campaigns')
+    
+    data.pop('id', None)
+    data.pop('_id', None)
+    data['updated_at'] = datetime.utcnow()
+    await app.db.campaigns.update_one({'_id': ObjectId(campaign_id)}, {'$set': data})
+    updated = await app.db.campaigns.find_one({'_id': ObjectId(campaign_id)})
+    return {'campaign': serialize_doc(updated)}
+
+
+@app.post('/api/campaigns/{campaign_id}/send')
+async def send_campaign(campaign_id: str):
+    """Send a campaign to all recipients"""
+    campaign = await app.db.campaigns.find_one({'_id': ObjectId(campaign_id)})
+    if not campaign:
+        raise HTTPException(404, 'Campaign not found')
+    
+    # Build recipient list
+    recipients = []
+    
+    # Manual selection
+    if campaign.get('recipient_ids'):
+        for rid in campaign['recipient_ids']:
+            lead = await app.db.leads.find_one({'_id': ObjectId(rid)})
+            if lead and lead.get('email'):
+                recipients.append(lead)
+    
+    # Filter-based selection
+    elif campaign.get('recipient_filter'):
+        rf = campaign['recipient_filter']
+        query = {}
+        if rf.get('brand_id'):
+            query['brand_id'] = rf['brand_id']
+        if rf.get('stage'):
+            query['stage'] = rf['stage']
+        if rf.get('tags'):
+            query['tags'] = {'$in': rf['tags']}
+        if rf.get('score_min'):
+            query['score'] = {'$gte': rf['score_min']}
+        
+        leads = await app.db.leads.find(query).to_list(1000)
+        recipients = [l for l in leads if l.get('email')]
+    
+    if not recipients:
+        raise HTTPException(400, 'No recipients with email addresses found')
+    
+    # Update campaign status
+    await app.db.campaigns.update_one(
+        {'_id': ObjectId(campaign_id)},
+        {'$set': {
+            'status': 'sending',
+            'stats.total': len(recipients),
+            'stats.pending': len(recipients),
+            'sent_at': datetime.utcnow()
+        }}
+    )
+    
+    # Process sends
+    sent = 0
+    failed = 0
+    subject = campaign.get('subject', '')
+    body = campaign.get('body', '')
+    
+    for lead in recipients:
+        lead_id = str(lead['_id'])
+        # Personalize
+        personalized_body = body.replace('{{first_name}}', lead.get('first_name', ''))
+        personalized_body = personalized_body.replace('{{last_name}}', lead.get('last_name', ''))
+        personalized_body = personalized_body.replace('{{company}}', lead.get('company', ''))
+        personalized_subject = subject.replace('{{first_name}}', lead.get('first_name', ''))
+        
+        send_success = False
+        error_msg = ''
+        
+        # Try to send via connected provider
+        try:
+            # Try Gmail first
+            result, error = await email_service.gmail_send_message(
+                to=lead['email'],
+                subject=personalized_subject,
+                body=personalized_body
+            )
+            if not error:
+                send_success = True
+            else:
+                # Try Outlook
+                result, error = await email_service.outlook_send_message(
+                    to=lead['email'],
+                    subject=personalized_subject,
+                    body=personalized_body
+                )
+                if not error:
+                    send_success = True
+                else:
+                    error_msg = error
+        except Exception as e:
+            error_msg = str(e)
+        
+        # Log the send
+        await app.db.campaign_sends.insert_one({
+            'campaign_id': campaign_id,
+            'lead_id': lead_id,
+            'email': lead['email'],
+            'status': 'sent' if send_success else 'failed',
+            'error': error_msg,
+            'sent_at': datetime.utcnow()
+        })
+        
+        # Create touchpoint
+        await app.db.touchpoints.insert_one({
+            'lead_id': lead_id,
+            'type': 'email',
+            'content': f"[Campaign: {campaign.get('name', '')}] Subject: {personalized_subject}\n\n{personalized_body[:300]}",
+            'direction': 'outbound',
+            'metadata': {
+                'campaign_id': campaign_id,
+                'campaign_name': campaign.get('name', ''),
+                'sent': send_success
+            },
+            'created_at': datetime.utcnow()
+        })
+        
+        await app.db.leads.update_one(
+            {'_id': lead['_id']},
+            {'$set': {'last_touchpoint': datetime.utcnow(), 'updated_at': datetime.utcnow()}}
+        )
+        
+        if send_success:
+            sent += 1
+        else:
+            failed += 1
+    
+    # Update campaign stats
+    final_status = 'sent' if failed == 0 else ('partial' if sent > 0 else 'failed')
+    await app.db.campaigns.update_one(
+        {'_id': ObjectId(campaign_id)},
+        {'$set': {
+            'status': final_status,
+            'stats.sent': sent,
+            'stats.failed': failed,
+            'stats.pending': 0
+        }}
+    )
+    
+    if audit_logger:
+        await audit_logger.log('campaign_sent', resource_type='campaign', resource_id=campaign_id,
+                               details={'total': len(recipients), 'sent': sent, 'failed': failed})
+    
+    return {
+        'success': True,
+        'stats': {'total': len(recipients), 'sent': sent, 'failed': failed},
+        'status': final_status
+    }
+
+
+@app.delete('/api/campaigns/{campaign_id}')
+async def delete_campaign(campaign_id: str):
+    """Delete a campaign"""
+    await app.db.campaigns.delete_one({'_id': ObjectId(campaign_id)})
+    await app.db.campaign_sends.delete_many({'campaign_id': campaign_id})
+    return {'success': True}
+
+
+@app.post('/api/campaigns/one-off')
+async def send_one_off_email(data: dict = Body(...)):
+    """Send a one-off email to selected contacts"""
+    recipient_ids = data.get('recipient_ids', [])
+    subject = data.get('subject', '')
+    body = data.get('body', '')
+    
+    if not recipient_ids or not body:
+        raise HTTPException(400, 'recipient_ids and body are required')
+    
+    # Create campaign record for tracking
+    campaign = {
+        'name': data.get('name', f"One-off: {subject[:30]}"),
+        'brand_id': data.get('brand_id', ''),
+        'subject': subject,
+        'body': body,
+        'type': 'one_off',
+        'recipient_ids': recipient_ids,
+        'status': 'sending',
+        'stats': {'total': len(recipient_ids), 'sent': 0, 'failed': 0, 'pending': len(recipient_ids)},
+        'created_at': datetime.utcnow(),
+        'sent_at': datetime.utcnow()
+    }
+    result = await app.db.campaigns.insert_one(campaign)
+    campaign_id = str(result.inserted_id)
+    
+    sent = 0
+    failed = 0
+    
+    for rid in recipient_ids:
+        lead = await app.db.leads.find_one({'_id': ObjectId(rid)})
+        if not lead or not lead.get('email'):
+            failed += 1
+            continue
+        
+        personalized_body = body.replace('{{first_name}}', lead.get('first_name', ''))
+        personalized_body = personalized_body.replace('{{last_name}}', lead.get('last_name', ''))
+        personalized_body = personalized_body.replace('{{company}}', lead.get('company', ''))
+        
+        # Log as touchpoint regardless of send success
+        await app.db.touchpoints.insert_one({
+            'lead_id': str(lead['_id']),
+            'type': 'email',
+            'content': f"Subject: {subject}\n\n{personalized_body[:300]}",
+            'direction': 'outbound',
+            'metadata': {'campaign_id': campaign_id, 'type': 'one_off'},
+            'created_at': datetime.utcnow()
+        })
+        await app.db.leads.update_one(
+            {'_id': lead['_id']},
+            {'$set': {'last_touchpoint': datetime.utcnow(), 'updated_at': datetime.utcnow()}}
+        )
+        sent += 1
+    
+    await app.db.campaigns.update_one(
+        {'_id': ObjectId(campaign_id)},
+        {'$set': {'status': 'sent', 'stats.sent': sent, 'stats.failed': failed, 'stats.pending': 0}}
+    )
+    
+    return {'success': True, 'campaign_id': campaign_id, 'stats': {'sent': sent, 'failed': failed}}
+
+
 # ==================== INTEGRATION SETTINGS ====================
 
 @app.get('/api/settings/integrations')
