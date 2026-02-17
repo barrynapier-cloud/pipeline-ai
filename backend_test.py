@@ -816,6 +816,198 @@ class FranchiseCRMTester:
         
         return success and success2
 
+    # ==================== NEW CONTACTS AND CAMPAIGNS TESTS ====================
+
+    def test_contacts_list(self):
+        """Test contacts list endpoint with filtering"""
+        # Basic contacts list
+        success, response = self.run_test("Get Contacts List", "GET", "contacts?limit=50", 200)
+        if success:
+            contacts = response.get('contacts', [])
+            total = response.get('total', 0)
+            print(f"   Found {len(contacts)} contacts (total: {total})")
+        
+        # Test with brand filter
+        if self.brand_id:
+            success2, response2 = self.run_test(
+                "Get Contacts by Brand", 
+                "GET", 
+                f"contacts?brand_id={self.brand_id}&limit=50", 
+                200
+            )
+            if success2:
+                brand_contacts = response2.get('contacts', [])
+                print(f"   Found {len(brand_contacts)} contacts for brand {self.brand_id}")
+        
+        # Test with search
+        success3, response3 = self.run_test(
+            "Search Contacts", 
+            "GET", 
+            "contacts?search=John&limit=50", 
+            200
+        )
+        if success3:
+            search_contacts = response3.get('contacts', [])
+            print(f"   Found {len(search_contacts)} contacts matching 'John'")
+        
+        # Test with stage filter
+        success4, response4 = self.run_test(
+            "Filter Contacts by Stage", 
+            "GET", 
+            "contacts?stage=qualified&limit=50", 
+            200
+        )
+        if success4:
+            stage_contacts = response4.get('contacts', [])
+            print(f"   Found {len(stage_contacts)} qualified contacts")
+
+        return success
+
+    def test_contact_detail(self):
+        """Test individual contact detail endpoint"""
+        if not self.lead_id:
+            print("❌ Skipping contact detail - no lead_id")
+            return False
+            
+        success, response = self.run_test("Get Contact Detail", "GET", f"contacts/{self.lead_id}", 200)
+        if success:
+            contact = response.get('contact', {})
+            pipeline_position = response.get('pipeline_position', {})
+            activity_summary = response.get('activity_summary', {})
+            touchpoints = response.get('touchpoints', [])
+            
+            print(f"   Contact: {contact.get('first_name', '')} {contact.get('last_name', '')}")
+            print(f"   Pipeline position: Stage {pipeline_position.get('stage_index', 0)} of {pipeline_position.get('total_stages', 0)}")
+            print(f"   Activity: {activity_summary.get('total_touchpoints', 0)} total touchpoints")
+            print(f"   Email touchpoints: {activity_summary.get('emails', 0)}")
+            print(f"   SMS touchpoints: {activity_summary.get('sms', 0)}")
+            print(f"   Notes: {activity_summary.get('notes', 0)}")
+            print(f"   Days idle: {activity_summary.get('days_since_last', 'N/A')}")
+            print(f"   Touchpoint history: {len(touchpoints)} entries")
+        
+        return success
+
+    def test_campaigns_crud(self):
+        """Test campaigns CRUD operations"""
+        if not self.brand_id or not self.lead_id:
+            print("❌ Skipping campaigns test - missing brand_id or lead_id")
+            return False
+        
+        # Create campaign
+        timestamp = int(time.time())
+        success, response = self.run_test(
+            "Create Campaign",
+            "POST",
+            "campaigns",
+            200,
+            data={
+                "name": f"Test Campaign {timestamp}",
+                "brand_id": self.brand_id,
+                "subject": "Hello {{first_name}}!",
+                "body": "Hi {{first_name}}, we have an exciting opportunity at {{company}}...",
+                "type": "campaign",
+                "recipient_ids": [self.lead_id]
+            }
+        )
+        
+        campaign_id = None
+        if success and 'campaign' in response:
+            campaign_id = response['campaign']['id']
+            print(f"   Created campaign ID: {campaign_id}")
+        
+        # Get campaigns list
+        success2, response2 = self.run_test("Get Campaigns List", "GET", "campaigns", 200)
+        if success2:
+            campaigns = response2.get('campaigns', [])
+            print(f"   Found {len(campaigns)} campaigns")
+        
+        # Get campaign detail
+        if campaign_id:
+            success3, response3 = self.run_test("Get Campaign Detail", "GET", f"campaigns/{campaign_id}", 200)
+            if success3:
+                campaign = response3.get('campaign', {})
+                send_log = response3.get('send_log', [])
+                print(f"   Campaign status: {campaign.get('status', 'unknown')}")
+                print(f"   Send log entries: {len(send_log)}")
+        
+        # Clean up - delete campaign
+        if campaign_id:
+            self.run_test("Delete Campaign", "DELETE", f"campaigns/{campaign_id}", 200)
+        
+        return success
+
+    def test_campaigns_send(self):
+        """Test sending a campaign"""
+        if not self.brand_id or not self.lead_id:
+            print("❌ Skipping campaign send test - missing brand_id or lead_id")
+            return False
+        
+        # Create draft campaign
+        timestamp = int(time.time())
+        success, response = self.run_test(
+            "Create Draft Campaign for Sending",
+            "POST",
+            "campaigns",
+            200,
+            data={
+                "name": f"Send Test Campaign {timestamp}",
+                "brand_id": self.brand_id,
+                "subject": "Test Send {{first_name}}",
+                "body": "Hi {{first_name}}, this is a test campaign send.",
+                "type": "campaign",
+                "recipient_ids": [self.lead_id]
+            }
+        )
+        
+        campaign_id = None
+        if success and 'campaign' in response:
+            campaign_id = response['campaign']['id']
+            print(f"   Created draft campaign ID: {campaign_id}")
+            
+            # Try to send the campaign
+            success2, response2 = self.run_test(
+                "Send Campaign",
+                "POST",
+                f"campaigns/{campaign_id}/send",
+                200
+            )
+            if success2:
+                stats = response2.get('stats', {})
+                print(f"   Campaign sent - Total: {stats.get('total', 0)}, Sent: {stats.get('sent', 0)}, Failed: {stats.get('failed', 0)}")
+            
+            # Clean up
+            self.run_test("Delete Sent Campaign", "DELETE", f"campaigns/{campaign_id}", 200)
+        
+        return success
+
+    def test_campaigns_one_off(self):
+        """Test one-off email campaigns"""
+        if not self.lead_id:
+            print("❌ Skipping one-off campaign test - no lead_id")
+            return False
+        
+        success, response = self.run_test(
+            "Send One-off Email",
+            "POST",
+            "campaigns/one-off",
+            200,
+            data={
+                "name": "Test One-off Email",
+                "subject": "One-off test to {{first_name}}",
+                "body": "Hi {{first_name}}, this is a one-off email test.",
+                "recipient_ids": [self.lead_id],
+                "brand_id": self.brand_id or ""
+            }
+        )
+        
+        if success:
+            campaign_id = response.get('campaign_id', '')
+            stats = response.get('stats', {})
+            print(f"   One-off email sent - Campaign ID: {campaign_id}")
+            print(f"   Stats - Sent: {stats.get('sent', 0)}, Failed: {stats.get('failed', 0)}")
+        
+        return success
+
     def cleanup(self):
         """Clean up test data"""
         print("\n🧹 Cleaning up test data...")
