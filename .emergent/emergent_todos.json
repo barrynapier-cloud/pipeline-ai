@@ -1,22 +1,26 @@
 [
   {
-    "content": "Production: Enforce RBAC middleware on all protected endpoints",
-    "status": "completed"
+    "content": "Contacts + Campaigns: Backend - contacts list endpoint with filters + campaign CRUD + send",
+    "status": "in_progress"
   },
   {
-    "content": "Production: Bearer token auth + lock CORS + login rate limiting",
-    "status": "completed"
+    "content": "Contacts + Campaigns: Frontend - Contacts page (table view, search, filters)",
+    "status": "pending"
   },
   {
-    "content": "Production: Background inbox poller (auto Gmail fetch + AI process)",
-    "status": "completed"
+    "content": "Contacts + Campaigns: Frontend - Enhanced contact detail (enrichment, pipeline progress, messaging)",
+    "status": "pending"
   },
   {
-    "content": "Production: Automated sequence runner (stage-triggered steps)",
-    "status": "completed"
+    "content": "Contacts + Campaigns: Frontend - Campaigns page (create, send, track)",
+    "status": "pending"
   },
   {
-    "content": "Production: End to End Testing",
-    "status": "completed"
+    "content": "Contacts + Campaigns: Add to sidebar navigation",
+    "status": "pending"
+  },
+  {
+    "content": "Contacts + Campaigns: End to End Testing",
+    "status": "pending"
   }
 ]
