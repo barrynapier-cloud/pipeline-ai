@@ -1,26 +1,26 @@
 [
   {
     "content": "Contacts + Campaigns: Backend - contacts list endpoint with filters + campaign CRUD + send",
-    "status": "in_progress"
+    "status": "completed"
   },
   {
     "content": "Contacts + Campaigns: Frontend - Contacts page (table view, search, filters)",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Contacts + Campaigns: Frontend - Enhanced contact detail (enrichment, pipeline progress, messaging)",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Contacts + Campaigns: Frontend - Campaigns page (create, send, track)",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Contacts + Campaigns: Add to sidebar navigation",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Contacts + Campaigns: End to End Testing",
-    "status": "pending"
+    "status": "in_progress"
   }
 ]
